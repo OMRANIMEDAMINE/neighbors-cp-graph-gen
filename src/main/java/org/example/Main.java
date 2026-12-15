@@ -7,12 +7,13 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Benchmark driver: for each degree sequence, runs every model of {@link CpModels} listed
- * in {@link #columns()} and prints one table row (solutions, time, peak memory per model).
+ * Benchmark driver for bounded-degree graphs G(n, d): all graphs on n vertices in which every
+ * vertex has degree at most d (every adjacency row sums to at most d). For each instance it
+ * runs every model of {@link CpModels} listed in {@link #columns()} and prints one table row
+ * (solutions, time, peak memory per model).
  *
- * <p>Usage: {@code Main [seq ...]}, one degree sequence per argument, degrees separated by
- * commas, e.g. {@code Main 2,2,2,3,3,4 3,3,3,3}. Every sequence is sorted in increasing
- * order before it is run. Without arguments the {@link #DEFAULT_SEQUENCES} are run.
+ * <p>Usage: {@code Main [n,d ...]}, one instance per argument, e.g. {@code Main 8,3 10,4}.
+ * Without arguments the {@link #DEFAULT_INSTANCES} are run.
  */
 public class Main {
 
@@ -20,45 +21,13 @@ public class Main {
     //  CONFIGURATION
     // =========================================================================
 
-    /**
-     * Sequences run when no argument is given, in increasing order: vertex i has degree
-     * deg[i]. Non-graphic sequences are skipped.
-     *
-     * <p>Adj vs Nei benchmark set, grouped by graph family. With CONNECTIVITY = true only the
-     * regular families (1-4) give trustworthy counts.
-     */
-    private static final int[][] DEFAULT_SEQUENCES = {
-            //{2, 2, 3, 3},   // diamond (K4 minus an edge)
-            //{1, 2, 2, 3},   // paw (your shared Lex / RevLex sample)
-            // 0. warm-up (JIT + CP Optimizer start-up; ignore this row)
-            regular(8, 3),//regular(12, 3),regular(12, 6),
-            // 1. cubic graphs
-             /*regular(8, 3), regular(10, 3), regular(12, 3),// regular(14, 3),
-            // 2. quartic graphs
-            regular(9, 4), regular(10, 4), regular(11, 4), //regular(12, 4),
-            // 3. 2-regular graphs (unions of cycles)
-            regular(10, 2), regular(12, 2), //regular(15, 2),
-            // 4. complement pairs: d-regular vs (n-1-d)-regular, same graphs, different density
-            //    (partners N10_d3, N10_d4, N12_d3 are in families 1 and 2)
-            regular(10, 6), //regular(10, 5), //regular(12, 8),
-            // 5. tree degree sequences (sum = 2n-2)
-            {1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4},
-            {1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4},
-            // 6. bi-degree graphs
-            {2, 2, 2, 2, 2, 2, 3, 3, 3, 3},
-            {2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 4, 4},
-            // 7. heterogeneous (hubs + leaves)
-            {1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5},
-            {1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 6},
-            {1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 5, 7},
-            // 8. unigraphic (exactly one graph): star, antiregular n=10 and n=14, cocktail party
-            {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 11},
-            {1, 2, 3, 4, 5, 5, 6, 7, 8, 9},
-            {1, 2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 12, 13},
-            regular(10, 8),
-            // optional heavy instances (over 60 s for the four models in calibration):
-            // regular(12, 7),                                  // complement of N12_d4
-            // {3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4},            // bi-degree*/
+    /** Instances {n, d} run when no argument is given: G(n, d), degree of each vertex ≤ d. */
+    private static final int[][] DEFAULT_INSTANCES = {
+            {7, 3},   // warm-up (JIT + CP Optimizer start-up; ignore this row)
+            {7, 2}, {7, 3}, {7, 4},
+            {8, 2}, {8, 3},
+            {10, 2},
+            // heavy for Nei, not run: {7, 6}, {8, 4}, {10, 3} (Adj 6.5 s, Nei 98 s), {10, 4}
     };
 
     /**
@@ -103,23 +72,22 @@ public class Main {
     // =========================================================================
 
     public static void main(String[] args) throws IloException {
-        int[][] sequences = Arrays.stream(args.length == 0 ? DEFAULT_SEQUENCES : parse(args))
-                .map(d -> Arrays.stream(d).sorted().toArray())   // increasing order
-                .toArray(int[][]::new);
-        int wName = Math.max(10, 2 + Arrays.stream(sequences).mapToInt(d -> name(d).length()).max().orElse(0));
+        int[][] instances = args.length == 0 ? DEFAULT_INSTANCES : parse(args);
+        int wName = Math.max(10, 2 + Arrays.stream(instances).mapToInt(nd -> name(nd).length()).max().orElse(0));
 
         System.out.println("Connectivity: " + (CONNECTIVITY ? "ON" : "OFF")
                 + "   |   cell = solutions (time), then peak memory");
-        printRow(wName, "Sequence", COLUMNS.stream().map(Column::name).toList());
+        printRow(wName, "G(n,d)", COLUMNS.stream().map(Column::name).toList());
         printRule(wName, '=');
 
-        for (int[] deg : sequences) {
-            String name = name(deg);
-            String error = check(deg);
+        for (int[] nd : instances) {
+            String name = name(nd);
+            String error = check(nd);
             if (error != null) {
                 System.out.println(" " + name + " skipped: " + error);
                 continue;
             }
+            int[] deg = bounded(nd[0], nd[1]);
             List<Result> results = new ArrayList<>();
             for (Column c : COLUMNS) {
                 results.add(c.model().run(deg, PRINT_SOLUTIONS ? name + " " + c.name() : null));
@@ -132,50 +100,33 @@ public class Main {
     }
 
     // =========================================================================
-    //  DEGREE SEQUENCES
+    //  INSTANCES
     // =========================================================================
 
-    /** d repeated n times. */
-    private static int[] regular(int n, int d) {
+    /** The bound d for each of the n vertices: the Adj model posts row sum ≤ deg[i]. */
+    private static int[] bounded(int n, int d) {
         int[] deg = new int[n];
         Arrays.fill(deg, d);
         return deg;
     }
 
-    /** Each argument "4,3,3,2" is one sequence. */
+    /** Each argument "n,d" is one instance. */
     private static int[][] parse(String[] args) {
         return Arrays.stream(args)
                 .map(a -> Arrays.stream(a.split(",")).map(String::trim).mapToInt(Integer::parseInt).toArray())
                 .toArray(int[][]::new);
     }
 
-    /** "N8_d3" for a regular sequence, else e.g. "N6_222334" ('.'-separated if a degree > 9). */
-    private static String name(int[] deg) {
-        if (Arrays.stream(deg).allMatch(d -> d == deg[0])) return "N" + deg.length + "_d" + deg[0];
-        String sep = Arrays.stream(deg).anyMatch(d -> d > 9) ? "." : "";
-        return "N" + deg.length + "_" + String.join(sep, Arrays.stream(deg).mapToObj(String::valueOf).toList());
+    /** "G8_d3". */
+    private static String name(int[] nd) {
+        return nd.length == 2 ? "G" + nd[0] + "_d" + nd[1] : Arrays.toString(nd);
     }
 
-    /** Returns why the sequence cannot be run, or null if it can. */
-    private static String check(int[] deg) {
-        int n = deg.length;
-        if (n < 2) return "N must be at least 2";
-        for (int d : deg) {
-            if (d < 0 || d >= n) return "every degree must be in [0, N-1]";
-        }
-
-        // Erdős–Gallai, on the degrees in decreasing order d_1 >= ... >= d_n: the sum is
-        // even and for every k, d_1 + ... + d_k <= k(k-1) + sum_{i>k} min(d_i, k)
-        int[] d = new int[n];
-        for (int i = 0; i < n; i++) d[i] = deg[n - 1 - i];   // deg is increasing
-        if (Arrays.stream(d).sum() % 2 != 0) return "the degree sum must be even";
-        long left = 0;
-        for (int k = 1; k <= n; k++) {
-            left += d[k - 1];
-            long right = (long) k * (k - 1);
-            for (int i = k; i < n; i++) right += Math.min(d[i], k);
-            if (left > right) return "not graphic (Erdős–Gallai fails at k = " + k + ")";
-        }
+    /** Returns why the instance cannot be run, or null if it can. */
+    private static String check(int[] nd) {
+        if (nd.length != 2) return "an instance is n,d";
+        if (nd[0] < 2) return "n must be at least 2";
+        if (nd[1] < 0 || nd[1] >= nd[0]) return "d must be in [0, n-1]";
         return null;
     }
 
