@@ -31,7 +31,7 @@ public class Main {
             //{2, 2, 3, 3},   // diamond (K4 minus an edge)
             //{1, 2, 2, 3},   // paw (your shared Lex / RevLex sample)
             // 0. warm-up (JIT + CP Optimizer start-up; ignore this row)
-            regular(12, 5),//regular(12, 3),regular(12, 6),
+            regular(8, 3),//regular(12, 3),regular(12, 6),
             // 1. cubic graphs
              /*regular(8, 3), regular(10, 3), regular(12, 3),// regular(14, 3),
             // 2. quartic graphs
@@ -89,7 +89,7 @@ public class Main {
                     new Column("OptRevLexNeiDirCon", (d, t) -> CpModels.optRevLexNeiDir(d, true, t)));
         }
         return List.of(
-              //  new Column("OptLexAdj",       CpModels::optLexAdj),
+                // new Column("OptLexAdj",       CpModels::optLexAdj),
                 new Column("OptRevLexAdj",    (d, t) -> CpModels.optRevLexAdj(d, false, t)),
                 new Column("OptRevLexNeiDir", (d, t) -> CpModels.optRevLexNeiDir(d, false, t)));
     }

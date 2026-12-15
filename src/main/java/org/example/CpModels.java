@@ -78,7 +78,7 @@ public class CpModels {
         for (int i = 0; i < n; i++) {
             M[i] = cp.intVarArray(n, 0, 1);
             cp.add(cp.eq(M[i][i], 0));              // no self-loop
-            cp.addEq(cp.sum(M[i]), deg[i]);         // degree
+            cp.addLe(cp.sum(M[i]), deg[i]);         // degree
         }
         for (int i = 0; i < n; i++) {
             for (int j = i + 1; j < n; j++) {
