@@ -21,27 +21,33 @@ public class Main {
     //  CONFIGURATION
     // =========================================================================
 
-    /** Instances {n, d} run when no argument is given: G(n, d), degree of each vertex ≤ d. */
-    private static final int[][] DEFAULT_INSTANCES = {
-            {7, 3},   // warm-up (JIT + CP Optimizer start-up; ignore this row)
-            {7, 2}, {7, 3}, {7, 4},
-            {8, 2}, {8, 3},
-            {10, 2},
-            // heavy for Nei, not run: {7, 6}, {8, 4}, {10, 3} (Adj 6.5 s, Nei 98 s), {10, 4}
+    /** One instance: G(n, d), the graphs on n vertices with every degree at most d. */
+    private record Instance(int n, int d) {
+        String name() { return "G" + n + "_d" + d; }
+    }
+
+    /** Instances run when no argument is given. */
+    private static final Instance[] DEFAULT_INSTANCES = {
+            new Instance(5, 2),new Instance(5, 3),
+            new Instance(7, 3),   // warm-up (JIT + CP Optimizer start-up; ignore this row)
+            new Instance(7, 2), new Instance(7, 3), new Instance(7, 4),
+            new Instance(8, 2), new Instance(8, 3), new Instance(8, 4), new Instance(8, 5),
+            new Instance(10, 4),new Instance(10, 5)
+            // heavy for Nei, not run: G7_d6, G8_d4, G10_d3 (Adj 6.5 s, Nei 98 s), G10_d4
     };
 
     /**
      * true = connected graphs only: OptRevLexAdj (upper off-diagonal) and OptRevLexNeiDir
      * (largest neighbor above i); false = all graphs.
      */
-    private static final boolean CONNECTIVITY = false;
+    private static final boolean CONNECTIVITY = true;
 
     /** true = print every graph found (slower, and included in the time). */
     private static final boolean PRINT_SOLUTIONS = false;
 
-    /** A model of {@link CpModels}: solves one degree sequence, printing under title if not null. */
+    /** A model of {@link CpModels}: solves G(n, d), printing under title if not null. */
     private interface Model {
-        Result run(int[] deg, String title) throws IloException;
+        Result run(int n, int d, String title) throws IloException;
     }
 
     /** One table column: its header and the model it runs. */
@@ -54,13 +60,15 @@ public class Main {
     private static List<Column> columns() {
         if (CONNECTIVITY) {
             return List.of(
-                    new Column("OptRevLexAdjCon",    (d, t) -> CpModels.optRevLexAdj(d, true, t)),
-                    new Column("OptRevLexNeiDirCon", (d, t) -> CpModels.optRevLexNeiDir(d, true, t)));
+                    new Column("OptRevLexAdjCon",    (n, d, t) -> CpModels.optRevLexAdj(n, d, true, t)),
+                    new Column("OptRevLexNeiDirCon", (n, d, t) -> CpModels.optRevLexNeiDir(n, d, true, t)),
+                    new Column("NeiDirOptCon",       (n, d, t) -> CpModels.optRevLexNeiDirOpt(n, d, true, t)));
         }
         return List.of(
                 // new Column("OptLexAdj",       CpModels::optLexAdj),
-                new Column("OptRevLexAdj",    (d, t) -> CpModels.optRevLexAdj(d, false, t)),
-                new Column("OptRevLexNeiDir", (d, t) -> CpModels.optRevLexNeiDir(d, false, t)));
+                new Column("OptRevLexAdj",    (n, d, t) -> CpModels.optRevLexAdj(n, d, false, t)),
+                new Column("OptRevLexNeiDir", (n, d, t) -> CpModels.optRevLexNeiDir(n, d, false, t)),
+                new Column("NeiDirOpt",       (n, d, t) -> CpModels.optRevLexNeiDirOpt(n, d, false, t)));
     }
 
     private static final List<Column> COLUMNS = columns();
@@ -72,25 +80,24 @@ public class Main {
     // =========================================================================
 
     public static void main(String[] args) throws IloException {
-        int[][] instances = args.length == 0 ? DEFAULT_INSTANCES : parse(args);
-        int wName = Math.max(10, 2 + Arrays.stream(instances).mapToInt(nd -> name(nd).length()).max().orElse(0));
+        Instance[] instances = args.length == 0 ? DEFAULT_INSTANCES : parse(args);
+        int wName = Math.max(10, 2 + Arrays.stream(instances).mapToInt(g -> g.name().length()).max().orElse(0));
 
         System.out.println("Connectivity: " + (CONNECTIVITY ? "ON" : "OFF")
                 + "   |   cell = solutions (time), then peak memory");
         printRow(wName, "G(n,d)", COLUMNS.stream().map(Column::name).toList());
         printRule(wName, '=');
 
-        for (int[] nd : instances) {
-            String name = name(nd);
-            String error = check(nd);
+        for (Instance g : instances) {
+            String name = g.name();
+            String error = check(g);
             if (error != null) {
                 System.out.println(" " + name + " skipped: " + error);
                 continue;
             }
-            int[] deg = bounded(nd[0], nd[1]);
             List<Result> results = new ArrayList<>();
             for (Column c : COLUMNS) {
-                results.add(c.model().run(deg, PRINT_SOLUTIONS ? name + " " + c.name() : null));
+                results.add(c.model().run(g.n(), g.d(), PRINT_SOLUTIONS ? name + " " + c.name() : null));
             }
             printRow(wName, name, results.stream()
                     .map(r -> String.format("%,d (%.2fs)", r.count(), r.timeMs() / 1000.0)).toList());
@@ -103,30 +110,19 @@ public class Main {
     //  INSTANCES
     // =========================================================================
 
-    /** The bound d for each of the n vertices: the Adj model posts row sum ≤ deg[i]. */
-    private static int[] bounded(int n, int d) {
-        int[] deg = new int[n];
-        Arrays.fill(deg, d);
-        return deg;
-    }
-
     /** Each argument "n,d" is one instance. */
-    private static int[][] parse(String[] args) {
-        return Arrays.stream(args)
-                .map(a -> Arrays.stream(a.split(",")).map(String::trim).mapToInt(Integer::parseInt).toArray())
-                .toArray(int[][]::new);
-    }
-
-    /** "G8_d3". */
-    private static String name(int[] nd) {
-        return nd.length == 2 ? "G" + nd[0] + "_d" + nd[1] : Arrays.toString(nd);
+    private static Instance[] parse(String[] args) {
+        return Arrays.stream(args).map(a -> {
+            String[] p = a.split(",");
+            if (p.length != 2) throw new IllegalArgumentException("an instance is n,d: " + a);
+            return new Instance(Integer.parseInt(p[0].trim()), Integer.parseInt(p[1].trim()));
+        }).toArray(Instance[]::new);
     }
 
     /** Returns why the instance cannot be run, or null if it can. */
-    private static String check(int[] nd) {
-        if (nd.length != 2) return "an instance is n,d";
-        if (nd[0] < 2) return "n must be at least 2";
-        if (nd[1] < 0 || nd[1] >= nd[0]) return "d must be in [0, n-1]";
+    private static String check(Instance g) {
+        if (g.n() < 2) return "n must be at least 2";
+        if (g.d() < 1 || g.d() >= g.n()) return "d must be in [1, n-1]";
         return null;
     }
 

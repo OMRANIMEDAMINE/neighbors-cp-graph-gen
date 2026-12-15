@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adj and Nei Models</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1f2328; --muted: #5d6470; --line: #d9d6cf;
+    --card: #ffffff; --code: #f3f1ec; --accent: #2f5d8a; --ok: #2e7d4f; --bad: #b3412e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #17191c; --fg: #e6e4df; --muted: #9aa1ab; --line: #34383e;
+      --card: #1e2125; --code: #262a2f; --accent: #8ab4dc; --ok: #6cc28f; --bad: #e98a76;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #17191c; --fg: #e6e4df; --muted: #9aa1ab; --line: #34383e;
+    --card: #1e2125; --code: #262a2f; --accent: #8ab4dc; --ok: #6cc28f; --bad: #e98a76;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; color: var(--accent); }
+  p, li { max-width: 72ch; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  code, pre { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: .92em; }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code); padding: 12px 14px; border-radius: 8px; overflow-x: auto; line-height: 1.45; margin: 8px 0 16px; }
+  pre code { background: none; padding: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px 18px 10px; margin: 16px 0; }
+  .wrap { overflow-x: auto; margin: 8px 0 16px; }
+  table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Adj and Nei models</h1>
+<p class="sub">CP Optimizer models that list the bounded-degree graphs G(n, d), up to isomorphism. Branch <code>boundgraphs</code>, December 2026.</p>
+
+<h2>1. The problem</h2>
+<p><b>G(n, d)</b> is the set of simple undirected graphs on n vertices in which every vertex has <b>at most d</b> neighbors. Vertices are labelled 1..n. The models enumerate labelled graphs. Symmetry-breaking constraints remove most relabellings of the same graph, and they never remove every copy of a graph.</p>
+<p>The same graph is written in two encodings:</p>
+<ul>
+  <li><b>Adj</b>: an n×n 0/1 adjacency matrix.</li>
+  <li><b>Nei</b>: an n×d table of neighbor lists.</li>
+</ul>
+<p>Each encoding has one base model, one symmetry-breaking constraint (OptRevLex) and one optional connectivity constraint. Every model takes only <code>n</code> and <code>d</code>, for example <code>optRevLexNeiDir(n, d, connectivity, title)</code>.</p>
+
+<div class="wrap"><table>
+  <tr><th>Model (table column)</th><th>Base model</th><th>Symmetry breaking</th><th>Connectivity (if <code>CONNECTIVITY = true</code>)</th></tr>
+  <tr><td><code>optRevLexAdj</code></td><td><code>buildAdjacencyModel</code></td><td><code>addOptRevLex</code></td><td><code>addUpperOffDiagonal</code></td></tr>
+  <tr><td><code>optRevLexNeiDir</code></td><td><code>buildNeighborsModel</code></td><td><code>addOptRevLexNeiDir</code></td><td><code>addLargestNeighborAbove</code></td></tr>
+  <tr><td><code>optRevLexNeiDirOpt</code> (Nei experiment)</td><td><code>buildNeighborsModel</code></td><td><code>addOptRevLexNeiDirOptimized</code></td><td><code>addLargestNeighborAbove</code></td></tr>
+  <tr><td class="muted"><code>optLexAdj</code> (in the code, not run)</td><td class="muted"><code>buildAdjacencyModel</code></td><td class="muted"><code>addOptLex</code></td><td class="muted">none</td></tr>
+</table></div>
+
+<h2>2. Running example</h2>
+<p>A graph of G(5, 3): a 4-cycle 2–3–5–4 with a pendant vertex 1 attached to 2. Its edges are 1-2, 2-3, 2-4, 3-5 and 4-5.</p>
+<div class="grid">
+  <div>
+    <h3>Adj: n×n matrix</h3>
+<pre><code>     1 2 3 4 5
+ 1:  0 1 0 0 0
+ 2:  1 0 1 1 0
+ 3:  0 1 0 0 1
+ 4:  0 1 0 0 1
+ 5:  0 0 1 1 0</code></pre>
+  </div>
+  <div>
+    <h3>Nei: n×d lists, zeros first</h3>
+<pre><code> 1:  0 0 2
+ 2:  1 3 4
+ 3:  0 2 5
+ 4:  0 2 5
+ 5:  0 3 4</code></pre>
+  </div>
+</div>
+
+<h2>3. Adj model</h2>
+
+<div class="card">
+<h3>Variables</h3>
+<p><code>M[i][j] ∈ {0, 1}</code> for i, j = 1..n. <code>M[i][j] = 1</code> means i and j are adjacent.</p>
+
+<h3>Base constraints (<code>buildAdjacencyModel</code>)</h3>
+<div class="wrap"><table>
+  <tr><th>Constraint</th><th>Formula</th><th>Meaning</th></tr>
+  <tr><td>No self-loop</td><td><code>M[i][i] = 0</code></td><td>a vertex is not its own neighbor</td></tr>
+  <tr><td>Bounded degree</td><td><code>Σ<sub>j</sub> M[i][j] ≤ d</code></td><td>at most d neighbors per vertex</td></tr>
+  <tr><td>Undirected</td><td><code>M[i][j] = M[j][i]</code>, i &lt; j</td><td>the matrix is symmetric</td></tr>
+</table></div>
+
+<h3>Symmetry breaking: OptRevLex (<code>addOptRevLex</code>)</h3>
+<p>For <b>every pair</b> i &lt; j, remove columns i and j from rows i and j, then compare what remains <b>from the last column to the first</b>:</p>
+<pre><code>reverse(row i without cols i, j)  ≤lex  reverse(row j without cols i, j)</code></pre>
+<p>The first difference, scanning from the right, is at the <b>largest vertex</b> that is a neighbor of exactly one of i and j. Row i must not hold that vertex.</p>
+<p><b>All pairs, not only consecutive rows.</b> The pairwise order is not transitive: comparing only rows i and i+1 does not imply the comparisons between rows further apart. With consecutive rows only, G5_d4 gave 46 solutions instead of 43.</p>
+<p>Example, pair (2, 5). The rows keep columns 1, 3, 4; read from the right that is 4, 3, 1:</p>
+<pre><code>row 2: 1 1 1     row 5: 1 1 0     →  row 2 &gt; row 5   <span class="bad">rejected</span></code></pre>
+<p>So this labelling is removed. Another labelling of the same graph is kept.</p>
+
+<h3>Connectivity: upper off-diagonal (<code>addUpperOffDiagonal</code>)</h3>
+<pre><code>for i = 1..n-1:   Σ<sub>j &gt; i</sub> M[i][j] ≥ 1</code></pre>
+<p>Every vertex except the last has a neighbor with a larger label. Following these neighbors from any vertex leads to vertex n, so the graph is connected.</p>
+</div>
+
+<h2>4. Nei model</h2>
+
+<div class="card">
+<h3>Variables</h3>
+<p><code>M[i][k]</code> for vertex i = 1..n and slot k = 1..d. Each slot is 0 (empty) or a neighbor label: domain <code>{0, 1, …, n} \ {i}</code>. Vertex i's own label is left out of the domain, which forbids self-loops without an extra constraint.</p>
+
+<h3>Base constraints (<code>buildNeighborsModel</code>)</h3>
+<div class="wrap"><table>
+  <tr><th>Constraint</th><th>Formula</th><th>Meaning</th></tr>
+  <tr><td>Zeros first</td><td><code>M[i][k+1] = 0 ⇒ M[i][k] ≤ M[i][k+1]</code></td><td>a 0 can only follow a 0</td></tr>
+  <tr><td>Increasing neighbors</td><td><code>M[i][k+1] ≠ 0 ⇒ M[i][k] &lt; M[i][k+1]</code></td><td>neighbors strictly increasing, so all different</td></tr>
+  <tr><td>Undirected</td><td><code>count(M[u], v) = count(M[v], u)</code>, u &lt; v</td><td>v is in u's list iff u is in v's list</td></tr>
+</table></div>
+<p>Each row is then <code>0 … 0 a<sub>1</sub> &lt; a<sub>2</sub> &lt; …</code>, for example <code>0 2 5</code>. With d slots, a row holds at most d neighbors, so there is no degree constraint and no all-different.</p>
+
+<h3>Symmetry breaking: OptRevLex on the lists (<code>addOptRevLexNeiDir</code>)</h3>
+<p>For <b>every pair</b> i &lt; j:</p>
+<pre><code>i, j not adjacent:  reverse(row i)              ≤lex  reverse(row j)               (d slots)
+i, j adjacent:      reverse(row i without j)    ≤lex  reverse(row j without i)     (d-1 slots)</code></pre>
+<p><code>dropLabel</code> removes a label by deleting its slot: the slots after it move one place left. For example, <code>1 3 4</code> without 3 is <code>1 4</code>.</p>
+<p>Reversed, the row <code>0 2 5</code> reads <code>5 2 0</code>. Neighbors come largest first, and a row with fewer neighbors reaches its zeros sooner. The first difference is therefore at the largest vertex that is a neighbor of exactly one of i and j. This is <b>the same test as Adj OptRevLex</b>.</p>
+<p>Same pair (2, 5), not adjacent:</p>
+<pre><code>row 2: 1 3 4 → 4 3 1     row 5: 0 3 4 → 4 3 0     →  4 3 1 &gt; 4 3 0   <span class="bad">rejected</span></code></pre>
+<p>Pair (2, 3), adjacent: row 2 without 3 is <code>1 4</code>, and row 3 without 2 is <code>0 5</code>.</p>
+<pre><code>reversed:  4 1  ≤lex  5 0     <span class="ok">accepted</span>      (Adj, cols 5 4 1:  0 1 1 ≤ 1 0 0, same answer)</code></pre>
+
+<h3>Experiment: OptRevLex slot by slot (<code>addOptRevLexNeiDirOptimized</code>)</h3>
+<p>The same Nei model, with a different way of posting OptRevLex. No slot is deleted (no <code>dropLabel</code>). For every pair i &lt; j, the two rows are read <b>from the last slot down to the first</b>, x in row i and y in row j. The first slot that is not skipped decides:</p>
+<div class="wrap"><table>
+  <tr><th>At the slot</th><th>Decision</th></tr>
+  <tr><td>x = j and y = i (i and j in the same slot)</td><td>both count as 0: skip the slot</td></tr>
+  <tr><td>x = j only (j comes first)</td><td><span class="ok">true</span>: row i ≤ row j</td></tr>
+  <tr><td>y = i only (i comes first)</td><td><span class="bad">false</span></td></tr>
+  <tr><td>otherwise</td><td>x = y: skip the slot; x ≠ y: true iff x &lt; y</td></tr>
+</table></div>
+<p>In CP, one constraint per slot k, with "all slots before k were skipped" as the premise:</p>
+<pre><code>skipped(slots before k)  ⇒  x = j  or  (y ≠ i  and  x ≤ y)
+skipped(k)               =  (x = j and y = i)  or  x = y</code></pre>
+<p>When i and j are not adjacent, the labels are not in the rows and this is the plain lexicographic order. So one chain covers both cases, and there is no <code>ifThen(adjacent, …)</code>.</p>
+<p>Pair (2, 4) of the example, adjacent: row 2 = <code>1 3 4</code> and row 4 = <code>0 2 5</code>. The last slot holds x = 4 = j and y = 5, so j comes first: <span class="ok">accepted</span>. <code>dropLabel</code> agrees: {3, 1} ≤ {5}.</p>
+<p><b>Compared with <code>addOptRevLexNeiDir</code>:</b> for a single pair, "j comes first → true" can accept rows that <code>dropLabel</code> rejects. For example, i = 1, j = 4, row 1 = <code>3 4</code> and row 4 = <code>1 2</code>: the rule says true, but {3} &gt; {2}. In every instance checked, another pair rejects such a labelling, and both methods return exactly the same graphs (section 6).</p>
+
+<h3>Connectivity: largest neighbor above (<code>addLargestNeighborAbove</code>)</h3>
+<pre><code>for i = 1..n-1:   M[i][d] &gt; i</code></pre>
+<p>The last slot holds the largest neighbor, so this is a single constraint on one variable per row. It says the same thing as the Adj upper off-diagonal: vertex i has a neighbor larger than i. An empty row (all 0) fails it.</p>
+<p>In the example, the largest neighbors are 2, 4, 5 and 5 for vertices 1 to 4, all above their own vertex: <span class="ok">accepted</span> in both models.</p>
+</div>
+
+<h2>5. Side by side</h2>
+<div class="wrap"><table>
+  <tr><th></th><th>Adj</th><th>Nei</th></tr>
+  <tr><td>Variables</td><td>n×n, domain {0, 1}</td><td>n×d, domain {0..n} \ {i}</td></tr>
+  <tr><td>No self-loop</td><td><code>M[i][i] = 0</code></td><td>left out of the domain</td></tr>
+  <tr><td>At most d neighbors</td><td>row sum ≤ d</td><td>d slots per row</td></tr>
+  <tr><td>Distinct neighbors</td><td>0/1 entries</td><td>strictly increasing nonzero slots</td></tr>
+  <tr><td>Row layout</td><td>fixed by the columns</td><td>zeros first: <code>0 2 5</code></td></tr>
+  <tr><td>Undirected</td><td><code>M[i][j] = M[j][i]</code></td><td><code>count(M[u], v) = count(M[v], u)</code></td></tr>
+  <tr><td>Symmetry breaking</td><td>all pairs, without cols i, j, read from the right</td><td>all pairs, without labels i, j, read from the last slot</td></tr>
+  <tr><td>Connectivity</td><td>a 1 above the diagonal in rows 1..n-1</td><td>last slot &gt; i in rows 1..n-1</td></tr>
+</table></div>
+
+<h2>6. Verification</h2>
+<p>The solutions were compared with brute-force enumeration of the non-isomorphic graphs (Python, networkx):</p>
+<ul>
+  <li><b>No graph lost</b>: every G(n, d) with n ≤ 6, all d, with and without connectivity, in every model.</li>
+  <li><b>Same answer</b>: Adj, Nei (<code>addOptRevLexNeiDir</code>) and the slot-by-slot experiment (<code>addOptRevLexNeiDirOptimized</code>) return exactly the same labelled graphs on every G(n, d) with n ≤ 7 (d ≤ 4 for n = 7), with and without connectivity.</li>
+  <li><b>Not complete</b>: a graph can still be returned more than once, so the counts are above the number of graphs.</li>
+</ul>
+<div class="wrap"><table>
+  <tr><th>G(n,d)</th><th class="num">graphs</th><th class="num">Adj</th><th class="num">Nei</th><th class="num">connected graphs</th><th class="num">Adj con</th><th class="num">Nei con</th></tr>
+  <tr><td>G5_d3</td><td class="num">23</td><td class="num">32</td><td class="num">32</td><td class="num">10</td><td class="num">17</td><td class="num">17</td></tr>
+  <tr><td>G5_d4</td><td class="num">34</td><td class="num">43</td><td class="num">43</td><td class="num">21</td><td class="num">28</td><td class="num">28</td></tr>
+  <tr><td>G6_d3</td><td class="num">62</td><td class="num">121</td><td class="num">121</td><td class="num">29</td><td class="num">72</td><td class="num">72</td></tr>
+  <tr><td>G6_d4</td><td class="num">122</td><td class="num">233</td><td class="num">233</td><td class="num">78</td><td class="num">173</td><td class="num">173</td></tr>
+  <tr><td>G6_d5</td><td class="num">156</td><td class="num">276</td><td class="num">276</td><td class="num">112</td><td class="num">216</td><td class="num">216</td></tr>
+</table></div>
+
+<h2>7. Speed (small instances)</h2>
+<p>Run of 2026-12-15, printing off. Each cell is the solve time; the solution count is the same in every column.</p>
+<div class="wrap"><table>
+  <tr><th>G(n,d)</th><th class="num">solutions</th><th class="num">OptRevLexAdj</th><th class="num">OptRevLexNeiDir</th><th class="num">NeiDirOpt</th></tr>
+  <tr><td>G7_d2</td><td class="num">52</td><td class="num">0.01 s</td><td class="num">0.03 s</td><td class="num">0.02 s</td></tr>
+  <tr><td>G7_d3</td><td class="num">493</td><td class="num">0.05 s</td><td class="num">0.33 s</td><td class="num">0.21 s</td></tr>
+  <tr><td>G7_d4</td><td class="num">1,735</td><td class="num">0.12 s</td><td class="num">4.20 s</td><td class="num">1.83 s</td></tr>
+  <tr><td>G8_d2</td><td class="num">101</td><td class="num">0.01 s</td><td class="num">0.05 s</td><td class="num">0.03 s</td></tr>
+  <tr><td>G8_d3</td><td class="num">2,087</td><td class="num">0.17 s</td><td class="num">2.11 s</td><td class="num">1.63 s</td></tr>
+  <tr><td>G10_d2</td><td class="num">377</td><td class="num">0.07 s</td><td class="num">0.64 s</td><td class="num">0.11 s</td></tr>
+</table></div>
+<div class="wrap"><table>
+  <tr><th>G(n,d), connected</th><th class="num">solutions</th><th class="num">OptRevLexAdjCon</th><th class="num">OptRevLexNeiDirCon</th><th class="num">NeiDirOptCon</th></tr>
+  <tr><td>G7_d3</td><td class="num">308</td><td class="num">0.04 s</td><td class="num">0.07 s</td><td class="num">0.04 s</td></tr>
+  <tr><td>G7_d4</td><td class="num">1,416</td><td class="num">0.13 s</td><td class="num">1.46 s</td><td class="num">0.47 s</td></tr>
+  <tr><td>G8_d3</td><td class="num">1,315</td><td class="num">0.12 s</td><td class="num">0.28 s</td><td class="num">0.18 s</td></tr>
+</table></div>
+<p>The slot-by-slot experiment finds the same solutions as <code>addOptRevLexNeiDir</code> and is about 1.3 to 6 times faster, with less memory. Adj is still the fastest. Heavier instances (G10_d3 and above) are not run.</p>
+
+<h2>8. Run</h2>
+<pre><code>CPLEX=/opt/ibm/ILOG/CPLEX_Studio_Community2211
+CP=$CPLEX/cplex/lib/cplex.jar:$CPLEX/opl/lib/oplall.jar
+javac --release 17 -d target/classes -cp $CP src/main/java/org/example/*.java
+java -Djava.library.path=$CPLEX/opl/bin/x86-64_linux -cp target/classes:$CP org.example.Main 7,3 8,3</code></pre>
+<p>Each argument <code>n,d</code> is one instance. In <code>Main.java</code>, <code>CONNECTIVITY</code> switches to the connected models and <code>PRINT_SOLUTIONS</code> prints every graph found.</p>
+
+</main>
+</body>
+</html>

@@ -35,6 +35,13 @@ Read reversed, `0 2 5` is `5 2 0`: the comparison decides at the largest vertex 
 neighbor of only one of i and j, and a row with fewer neighbors reaches its zeros first. This is
 the Adj OptRevLex order on rows i and j without columns i and j, posted for every pair.
 
+**Experiment** (`optRevLexNeiDirOpt` → `addOptRevLexNeiDirOptimized`): the same Nei model with
+OptRevLex posted slot by slot on the stored rows, with no `dropLabel`. Reading from the last slot,
+x in row i and y in row j: if x = j+1 and y = i+1 the slot is skipped (both count as 0); if only
+x = j+1, true; if only y = i+1, false; otherwise x = y skips the slot and x ≠ y decides x < y.
+It returns the same graphs as `addOptRevLexNeiDir` (n ≤ 7) and is faster (G7_d4: 1.8 s
+against 4.2 s).
+
 **Connectivity** (`addLargestNeighborAbove`): for every vertex except the last, the last slot
 (the largest neighbor) is above i: the Adj upper off-diagonal written on the lists.
 
@@ -84,7 +91,7 @@ Switches at the top of `Main.java`:
 ## Code layout
 
 - `CpModels.java`: the models (one public method per table column), the base models
-  (`buildAdjacencyModel`, `buildRevLexNeighborsModel`) and one method per symmetry-breaking or
+  (`buildAdjacencyModel`, `buildNeighborsModel`) and one method per symmetry-breaking or
   connectivity constraint.
-- `Main.java`: benchmark driver (instances G(n, d), table output).
+- `Main.java`: benchmark driver (instances `n,d`, table output). Every model takes only n and d.
 - `Result.java`: solution count, time and peak memory of one run.
