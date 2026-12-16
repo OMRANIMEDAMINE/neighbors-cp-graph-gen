@@ -88,6 +88,7 @@ public class CpModels {
             M[i] = cp.intVarArray(n, 0, 1);
             cp.add(cp.eq(M[i][i], 0));              // no self-loop
             cp.addLe(cp.sum(M[i]), d);              // at most d neighbors
+           // cp.addEq(cp.sum(M[i]), d);              // FOR REGULAR GRAPHS
         }
         for (int i = 0; i < n; i++) {
             for (int j = i + 1; j < n; j++) {
@@ -118,6 +119,10 @@ public class CpModels {
                 cp.add(cp.ifThen(empty, cp.le(M[i][k], M[i][k + 1])));
                 cp.add(cp.ifThen(cp.not(empty), cp.lt(M[i][k], M[i][k + 1])));
             }
+
+            // Regularity: no empty slots IF REGULAR GRAPHs
+            /*for (int k = 0; k < d; k++)
+                cp.add(cp.neq(M[i][k], 0));*/
         }
         // undirected: v is a neighbor of u iff u is a neighbor of v (each count is 0 or 1)
         for (int u = 0; u < n; u++) {
@@ -125,6 +130,9 @@ public class CpModels {
                 cp.add(cp.eq(cp.count(M[u], v + 1), cp.count(M[v], u + 1)));
             }
         }
+
+
+
         return M;
     }
 

@@ -28,11 +28,12 @@ public class Main {
 
     /** Instances run when no argument is given. */
     private static final Instance[] DEFAULT_INSTANCES = {
-            new Instance(5, 2),new Instance(5, 3),
-            new Instance(7, 3),   // warm-up (JIT + CP Optimizer start-up; ignore this row)
-            new Instance(7, 2), new Instance(7, 3), new Instance(7, 4),
-            new Instance(8, 2), new Instance(8, 3), new Instance(8, 4), new Instance(8, 5),
-            new Instance(10, 4),new Instance(10, 5)
+            new Instance(14, 2),new Instance(5, 3),
+           //  new Instance(7, 2),  new Instance(7, 4),
+          //  new Instance(8, 2), new Instance(8, 3), new Instance(8, 4), new Instance(8, 5),
+         //   new Instance(10, 4),new Instance(10, 5),new Instance(10, 6),new Instance(10, 7),
+            new Instance(12, 2),new Instance(12, 3),new Instance(12, 4),
+            new Instance(14, 2),new Instance(14, 3),new Instance(14, 4)
             // heavy for Nei, not run: G7_d6, G8_d4, G10_d3 (Adj 6.5 s, Nei 98 s), G10_d4
     };
 
