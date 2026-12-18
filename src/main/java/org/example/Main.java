@@ -30,8 +30,8 @@ public class Main {
     private static final Instance[] DEFAULT_INSTANCES = {
             new Instance(14, 2),new Instance(5, 3),
            //  new Instance(7, 2),  new Instance(7, 4),
-          //  new Instance(8, 2), new Instance(8, 3), new Instance(8, 4), new Instance(8, 5),
-         //   new Instance(10, 4),new Instance(10, 5),new Instance(10, 6),new Instance(10, 7),
+            new Instance(8, 2), new Instance(8, 3), new Instance(8, 4), new Instance(8, 5),
+            new Instance(10, 2),new Instance(10, 3),new Instance(10, 4),
             new Instance(12, 2),new Instance(12, 3),new Instance(12, 4),
             new Instance(14, 2),new Instance(14, 3),new Instance(14, 4)
             // heavy for Nei, not run: G7_d6, G8_d4, G10_d3 (Adj 6.5 s, Nei 98 s), G10_d4
@@ -63,13 +63,15 @@ public class Main {
             return List.of(
                     new Column("OptRevLexAdjCon",    (n, d, t) -> CpModels.optRevLexAdj(n, d, true, t)),
                     new Column("OptRevLexNeiDirCon", (n, d, t) -> CpModels.optRevLexNeiDir(n, d, true, t)),
-                    new Column("NeiDirOptCon",       (n, d, t) -> CpModels.optRevLexNeiDirOpt(n, d, true, t)));
+                    new Column("NeiDirOptCon",       (n, d, t) -> CpModels.optRevLexNeiDirOpt(n, d, true, t)),
+                    new Column("NeiDirOptAllCon",    (n, d, t) -> CpModels.optRevLexNeiDirOptAll(n, d, true, t)));
         }
         return List.of(
                 // new Column("OptLexAdj",       CpModels::optLexAdj),
                 new Column("OptRevLexAdj",    (n, d, t) -> CpModels.optRevLexAdj(n, d, false, t)),
                 new Column("OptRevLexNeiDir", (n, d, t) -> CpModels.optRevLexNeiDir(n, d, false, t)),
-                new Column("NeiDirOpt",       (n, d, t) -> CpModels.optRevLexNeiDirOpt(n, d, false, t)));
+                new Column("NeiDirOpt",       (n, d, t) -> CpModels.optRevLexNeiDirOpt(n, d, false, t)),
+                new Column("NeiDirOptAll",    (n, d, t) -> CpModels.optRevLexNeiDirOptAll(n, d, false, t)));
     }
 
     private static final List<Column> COLUMNS = columns();

@@ -65,6 +65,7 @@
   <tr><td><code>optRevLexAdj</code></td><td><code>buildAdjacencyModel</code></td><td><code>addOptRevLex</code></td><td><code>addUpperOffDiagonal</code></td></tr>
   <tr><td><code>optRevLexNeiDir</code></td><td><code>buildNeighborsModel</code></td><td><code>addOptRevLexNeiDir</code></td><td><code>addLargestNeighborAbove</code></td></tr>
   <tr><td><code>optRevLexNeiDirOpt</code> (Nei experiment)</td><td><code>buildNeighborsModel</code></td><td><code>addOptRevLexNeiDirOptimized</code></td><td><code>addLargestNeighborAbove</code></td></tr>
+  <tr><td><code>optRevLexNeiDirOptAll</code> (Nei experiment)</td><td><code>buildNeighborsModel</code></td><td><code>addOptRevLexNeiDirOptimizedAllCases</code></td><td><code>addLargestNeighborAbove</code></td></tr>
   <tr><td class="muted"><code>optLexAdj</code> (in the code, not run)</td><td class="muted"><code>buildAdjacencyModel</code></td><td class="muted"><code>addOptLex</code></td><td class="muted">none</td></tr>
 </table></div>
 
@@ -159,6 +160,27 @@ skipped(k)               =  (x = j and y = i)  or  x = y</code></pre>
 <p>When i and j are not adjacent, the labels are not in the rows and this is the plain lexicographic order. So one chain covers both cases, and there is no <code>ifThen(adjacent, …)</code>.</p>
 <p>Pair (2, 4) of the example, adjacent: row 2 = <code>1 3 4</code> and row 4 = <code>0 2 5</code>. The last slot holds x = 4 = j and y = 5, so j comes first: <span class="ok">accepted</span>. <code>dropLabel</code> agrees: {3, 1} ≤ {5}.</p>
 <p><b>Compared with <code>addOptRevLexNeiDir</code>:</b> for a single pair, "j comes first → true" can accept rows that <code>dropLabel</code> rejects. For example, i = 1, j = 4, row 1 = <code>3 4</code> and row 4 = <code>1 2</code>: the rule says true, but {3} &gt; {2}. In every instance checked, another pair rejects such a labelling, and both methods return exactly the same graphs (section 6).</p>
+
+<h3>Experiment: OptRevLex slot by slot, all cases (<code>addOptRevLexNeiDirOptimizedAllCases</code>)</h3>
+<p>The same Nei model, with a different way of posting the <b>same</b> OptRevLex order as <code>addOptRevLexNeiDir</code>. No shortened row is built (no <code>dropLabel</code>). For every pair i &lt; j, the two rows are read <b>from the last slot down to the first</b>, in one of two states: <b>aligned</b> (x = M[i][k] against y = M[j][k]) or <b>shifted</b> (x' = M[i][k-1] against y = M[j][k], after row i dropped its label j).</p>
+<div class="wrap"><table>
+  <tr><th>State, at the slot</th><th>Decision</th></tr>
+  <tr><td>aligned, x = j and y = i (same slot)</td><td>both dropped: skip the slot</td></tr>
+  <tr><td>aligned, x = j only</td><td>drop x: go on <b>shifted</b> at the same slot</td></tr>
+  <tr><td>aligned, y = i only</td><td><span class="bad">false</span> (exact: row i holds j lower down, so x &gt; j &gt; i)</td></tr>
+  <tr><td>aligned, otherwise</td><td>x = y: skip the slot; x ≠ y: true iff x &lt; y</td></tr>
+  <tr><td>shifted, y = i</td><td>drop y too: go on <b>aligned</b> at slot k-1</td></tr>
+  <tr><td>shifted, otherwise</td><td>x' = y: stay shifted at k-1; x' ≠ y: true iff x' &lt; y</td></tr>
+</table></div>
+<p>In CP, per slot k, with "slot k reached aligned / shifted" as premises:</p>
+<pre><code>aligned(k)   ⇒  x = j  or  (y ≠ i  and  x ≤ y)
+shifted(k)   =  shiftedFromAbove(k)  or  (aligned(k) and x = j and y ≠ i)
+shifted(k)   ⇒  y = i  or  x' ≤ y                                  (k ≥ 1)
+aligned(k-1) =  (aligned(k) and ((x = j and y = i) or x = y))  or  (shifted(k) and y = i)
+shiftedFromAbove(k-1) = shifted(k) and x' = y</code></pre>
+<p>When i and j are not adjacent, the labels are not in the rows, the shifted state is never reached, and this is the plain lexicographic order. So one chain covers both cases, and there is no <code>ifThen(adjacent, …)</code>.</p>
+<p>Pair (2, 4) of the example, adjacent: row 2 = <code>1 3 4</code> and row 4 = <code>0 2 5</code>. Last slot: x = 4 = j, y = 5: shifted. Next: x' = 3 &lt; y = 5: <span class="ok">accepted</span>. <code>dropLabel</code> agrees: {3, 1} ≤ {5}.</p>
+<p><b>Difference with <code>addOptRevLexNeiDirOptimized</code>:</b> that method answers "x = j only → true" outright. That is wrong when y &lt; j. E.g. i = 3, j = 6, row 3 = <code>2 5 6 9 10</code>, row 6 = <code>1 3 5 9 10</code>: the <code>addOptRevLexNeiDirOptimized</code> says true, but without 6 and 3 the rows are {10 9 5 2} &gt; {10 9 5 1}. The shifted state reads 5 = 5, then y = 3 = i: aligned again, 2 &gt; 1: <span class="bad">false</span>. The new rule matches the <code>dropLabel</code> order on every pair of rows for n ≤ 8, d ≤ 4 (brute force, 299,148 pairs; the old rule was wrong on 9,170 of them). In <code>addOptRevLexNeiDirOptimized</code>, another pair rejects those labellings, so all the models return the same graph counts (G8_d3 connected: 1,315 for all four).</p>
 
 <h3>Connectivity: largest neighbor above (<code>addLargestNeighborAbove</code>)</h3>
 <pre><code>for i = 1..n-1:   M[i][d] &gt; i</code></pre>
