@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OptRevLex on neighbor lists, explained</title>
+<meta name="claude:search" content="A plain-language explainer of four constraint models that list connected graphs without repeats: one on an adjacency matrix and three on neighbor lists, all using the same OptRevLex symmetry-breaking rule. The reader picks or types a small graph, sees it drawn, and compares the verdict of the four models on every pair of vertices, then steps through an in-place reading of two lists. Engineering datasheet look in blue, white and black.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0b0b,#e8ebf5);--mut:light-dark(#4a5060,#9aa3ba);
+  --blue:light-dark(#1240e0,#5b80ff);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2ee,#26304f);
+  --ok:light-dark(#0f7a3e,#4fd08a);--bad:light-dark(#c2261b,#ff7a6e);--warn:light-dark(#fff1c2,#3a3115);--strip:#1240e0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;background:var(--zone);padding:1px 5px;border-radius:4px}
+pre{background:var(--zone);padding:12px 14px;border-radius:8px;line-height:1.45}pre code{background:none;padding:0}
+html{scroll-padding-top:72px}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1}
+header{background:var(--strip);color:#fff}
+header .in,main section,nav .in,footer .in{max-width:1240px;margin:0 auto;padding-inline:20px}
+header .in{padding-block:28px 24px}
+header h1{font-size:clamp(30px,4.6vw,48px);margin:0 0 10px;color:#fff}
+header p{margin:0;max-width:72ch;color:#dfe6ff;font-size:17px}
+header .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+header .chips span{border:1.5px solid #9fb4ff;border-radius:8px;padding:4px 10px;font:600 14px ui-monospace,Menlo,Consolas,monospace;color:#fff}
+nav{border-bottom:1px solid var(--line);background:var(--bg)}
+nav .in{display:flex;gap:6px 18px;overflow-x:auto;white-space:nowrap;padding-block:10px;font-size:14px}
+nav a{color:var(--blue);text-decoration:none;flex:none}nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+section{padding-block:34px}
+section+section{border-top:1px solid var(--line)}
+h2{font-size:clamp(24px,3vw,32px);margin:0 0 14px}
+h3{font-size:19px;margin:24px 0 8px;color:var(--blue)}
+p,li{max-width:72ch}
+.lede{font-size:18px}
+.zone{background:var(--zone);border-radius:10px;padding:16px 18px;margin:16px 0}
+.zone p:first-child{margin-top:0}.zone p:last-child{margin-bottom:0}
+.lab{grid-template-columns:minmax(0,.9fr) minmax(0,1.35fr);display:grid;gap:22px;align-items:start}
+@media(max-width:860px){.lab{grid-template-columns:minmax(0,1fr)}}
+.presets,.walk{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--blue);background:var(--bg);color:var(--blue);cursor:pointer}
+button[aria-pressed=true]{background:var(--blue);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,textarea:focus-visible,tr:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+textarea{width:100%;min-height:150px;font:16px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+label{font-weight:600;font-size:14px;display:block;margin:12px 0 6px}
+svg{width:100%;height:auto;display:block;background:var(--zone);border-radius:10px}
+.cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:0 0 14px}
+.card{border:2px solid currentColor;border-radius:10px;padding:10px 12px}
+.card.ok{color:var(--ok)}.card.bad{color:var(--bad)}.card.err{color:var(--mut)}
+.card b{display:block;font:600 14px ui-monospace,Menlo,Consolas,monospace;color:var(--ink)}
+.card strong{display:block;font:600 22px "Space Grotesk",sans-serif;margin:2px 0}
+.card small{display:block;font-size:13.5px;color:var(--ink);line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;font-size:13.5px;color:var(--mut)}
+#pairs tr{cursor:pointer}#pairs tr:hover,#pairs tr.sel{background:var(--zone)}
+td.diff{background:var(--warn)}
+s{color:var(--mut)}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.mut{color:var(--mut);font-size:14px}
+.detail{background:var(--zone);border-radius:10px;padding:12px 16px;margin-top:14px}
+.detail h3{margin:0 0 8px}
+.steps{list-style:none;padding:0;margin:18px 0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.steps li{background:var(--zone);border-radius:10px;padding:14px 16px;border-top:4px solid var(--blue)}
+.steps b{display:block;font:600 18px "Space Grotesk",sans-serif;margin-bottom:4px}
+.three{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:16px 0}
+.three figure{margin:0;background:var(--zone);border-radius:10px;padding:10px}
+.three figcaption{font-size:14px;padding:6px 4px 0}
+.three svg{background:none}
+.big{font:600 clamp(24px,3.4vw,34px) "Space Grotesk",sans-serif;color:var(--blue);line-height:1.05;display:block}
+.facts{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:16px 0}
+.facts div{background:var(--zone);border-radius:10px;padding:14px 16px}
+.facts p{margin:6px 0 0;font-size:14.5px}
+.vhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 10px}
+.vhead h2{margin:0}
+.vhead code{font-size:15px}
+.num{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--blue);color:#fff;font:600 20px "Space Grotesk",sans-serif;flex:none}
+.two{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.mat{border-collapse:collapse;width:auto;font:600 16px ui-monospace,Menlo,Consolas,monospace}
+.mat td,.mat th{border:1px solid var(--line);width:36px;height:34px;text-align:center;padding:0}
+.mat th{background:var(--zone);color:var(--mut)}
+.mat td.x{color:var(--mut);background:var(--zone);text-decoration:line-through}
+.mat td.hi{background:var(--blue);color:#fff}
+.rowv{display:flex;align-items:center;gap:6px;margin:8px 0;flex-wrap:wrap}
+.rowv b{width:7.5em;font-size:14px}
+.sl{width:46px;height:46px;display:grid;place-items:center;border:2px solid var(--line);border-radius:8px;font:600 18px "Space Grotesk",sans-serif;background:var(--bg)}
+.sl.cur{border-color:var(--blue);background:var(--blue);color:#fff}
+.sl.drop{text-decoration:line-through;color:var(--mut);border-style:dashed}
+.sl.done{color:var(--mut)}
+.say{min-height:5.5em;font-size:16px}
+.say .tag{display:inline-block;font:600 13px Inter,sans-serif;padding:2px 8px;border-radius:6px;background:var(--blue);color:#fff;margin-right:6px}
+.cmp{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin:16px 0}
+.cmp>div{background:var(--zone);border-radius:10px;padding:14px 16px;border-top:4px solid var(--blue)}
+.cmp h3{margin:0 0 8px;color:var(--ink)}
+.cmp ol{padding-left:1.2em;margin:8px 0}
+.cmp .rowv b{width:4.5em}
+dl{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:8px 16px}
+.detail dl{grid-template-columns:minmax(0,7em) minmax(0,1fr)}
+dt{font-weight:600}dd{margin:0}
+footer{border-top:1px solid var(--line)}footer .in{padding-block:20px;color:var(--mut);font-size:14px}
+@media(max-width:600px){table{font-size:13px}dl,.detail dl{grid-template-columns:minmax(0,1fr)}dd{margin-bottom:8px}.sl{width:40px;height:40px}}
+</style>
+</head>
+<body>
+
+<header><div class="in">
+  <h1>Four models, one rule: listing every connected graph without repeats</h1>
+  <p>The four models below all apply the same rule, called <b>OptRevLex</b>, which throws away most repeated copies of a graph. They find exactly the same graphs. What changes is how the graph is stored (a table of 0s and 1s, or lists of neighbors) and how the rule is checked.</p>
+  <div class="chips"><span>OptRevLexAdjCon</span><span>OptRevLexNeiDirCon</span><span>NeiDirOptCon</span><span>NeiDirOptAllCon</span></div>
+</div></header>
+
+<nav aria-label="Sections"><div class="in">
+  <a href="#try">Try it</a><a href="#problem">The problem</a><a href="#store">Two ways to store</a><a href="#rule">The shared rule</a><a href="#v1">1 · Adj</a><a href="#v2">2 · NeiDir</a><a href="#v3">3 · NeiDirOpt</a><a href="#v4">4 · NeiDirOptAll</a><a href="#optvsall">Opt vs OptAll</a><a href="#connected">Connected</a><a href="#summary">Side by side</a><a href="#results">Results</a><a href="#words">Words used</a>
+</div></nav>
+
+<main>
+
+<section id="try">
+  <h2>Try it: the four models judge the same graph</h2>
+  <p class="lede">Pick a graph or type your own. Each model checks every pair of points and says whether it <span class="ok">keeps</span> or <span class="bad">removes</span> this numbering. The final verdict has been the same for all four in every test. A yellow cell marks a pair where the shortcut model (3) says pass but the exact ones say fail. Click a pair to see how each model decides it.</p>
+  <div class="lab">
+    <div>
+      <div class="presets" id="presets"></div>
+      <svg id="g" viewBox="0 0 320 300" role="img" aria-label="Drawing of the graph"></svg>
+      <label for="src">Neighbor lists, one line per point (point: its neighbors)</label>
+      <textarea id="src" spellcheck="false"></textarea>
+      <p class="mut">Every line must be written on both points: if 1 lists 2, then 2 lists 1. All points need the same number of neighbors.</p>
+    </div>
+    <div>
+      <div class="cards" id="cards" aria-live="polite"></div>
+      <div class="scroll"><table>
+        <thead><tr><th>Pair</th><th>Neighbors?</th><th>1 · Adj</th><th>2 · NeiDir</th><th>3 · Opt</th><th>4 · OptAll</th></tr></thead>
+        <tbody id="pairs"></tbody>
+      </table></div>
+      <div class="detail" id="detail"></div>
+    </div>
+  </div>
+</section>
+
+<section id="problem">
+  <h2>The problem: the same graph comes back under many names</h2>
+  <p>A <b>graph</b> is a set of points joined by lines, like a small network of friends. We want the computer to list every <b>connected</b> graph with <b>n</b> points where every point has exactly <b>d</b> lines. (The code also has an "at most d" version.)</p>
+  <p>To store a graph, the computer gives the points numbers 1, 2, 3, … But one drawing can be numbered in many ways. The square below (4 points, 2 lines each) has three really different numberings. They are the same graph, so we want to keep only one.</p>
+  <div class="three" id="three"></div>
+  <p>With 10 points a graph can have millions of numberings. Producing them all and removing repeats afterwards would be far too slow. So the models add a <b>rule</b> that the solver (IBM CP Optimizer) checks while it builds each graph. Numberings that break it are dropped at once. This is called <b>symmetry breaking</b>.</p>
+</section>
+
+<section id="store">
+  <h2>Two ways to store a graph</h2>
+  <p>Model 1 stores the graph as a <b>table</b> (the adjacency matrix). Models 2, 3 and 4 store it as <b>lists of neighbors</b>. Here is the square numbered 1–2–4–3–1 both ways:</p>
+  <div class="two">
+    <div class="zone"><p><b>Adjacency table</b> (<code>buildAdjacencyModel</code>): row a, column b holds 1 if a and b are joined, 0 otherwise.</p><div class="scroll" id="matB"></div></div>
+    <div class="zone"><p><b>Neighbor lists</b> (<code>buildNeighborsModel</code>): for each point, its neighbors, sorted from small to large.</p><pre><code>1: 2 3
+2: 1 4
+3: 1 4
+4: 2 3</code></pre></div>
+  </div>
+  <p>Both impose the same basic facts, so that what they store is a real graph:</p>
+  <ul>
+    <li><b>No loop:</b> a point is never its own neighbor (a 0 on the diagonal of the table).</li>
+    <li><b>Both ways:</b> if a is joined to b, then b is joined to a (the table is symmetric; each list mentions the other).</li>
+    <li><b>Right size:</b> each row of the table adds up to d; each list holds d different numbers, sorted, so each set of neighbors is written one way only.</li>
+  </ul>
+  <p>The table is simple but has n × n boxes. The lists are shorter (n × d numbers), which helps when d is small compared with n.</p>
+</section>
+
+<section id="rule">
+  <h2>The shared rule, in one sentence</h2>
+  <div class="zone"><p class="lede" style="margin:0">For every pair of points a &lt; b, set aside the line between them, then compare what is left from the <b>largest</b> point down: the smaller number a must have the "smaller" set of neighbors.</p></div>
+  <ol class="steps">
+    <li><b>Set aside the pair</b>Whether a and b are joined says nothing about which should come first (swapping their numbers keeps that line), so it is ignored.</li>
+    <li><b>Start from the largest point</b>Look at point n, then n−1, and so on. The first point that is a neighbor of only one of the two decides. This is the "Rev" (reverse) in RevLex.</li>
+    <li><b>That neighbor must belong to b</b>If it is a neighbor of b only, the pair passes. If it is a neighbor of a only, the pair fails. If no point decides, they are equal: pass.</li>
+  </ol>
+  <p>The numbering is kept only if <b>every</b> pair passes. The four models are four ways of writing these three steps for the solver.</p>
+</section>
+
+<section id="v1">
+  <div class="vhead"><span class="num">1</span><h2>Adjacency table</h2><code>OptRevLexAdjCon</code></div>
+  <p>Methods <code>addOptRevLex</code> and <code>addUpperOffDiagonal</code>. For each pair a &lt; b, take rows a and b of the table, <b>remove columns a and b</b> (that is "set aside the pair"), and read the two rows <b>from right to left</b>. At the first column where they differ, row a must hold the 0 and row b the 1.</p>
+  <p>Example, the square numbered 1–2–3–4–1, pair 1 and 2:</p>
+  <div class="scroll" id="matA"></div>
+  <p>Columns 1 and 2 are struck out. Reading from the right, column 4 already differs: 1 in row 1, 0 in row 2. Point 4 is a neighbor of 1 only, so the pair <span class="bad">fails</span> and this numbering is dropped.</p>
+  <pre><code>reverse(row a without columns a, b)  ≤lex  reverse(row b without columns a, b)</code></pre>
+  <p>This is the classic reference model: one comparison per pair, on n−2 boxes of 0 or 1.</p>
+</section>
+
+<section id="v2">
+  <div class="vhead"><span class="num">2</span><h2>Lists: cross out, then compare</h2><code>OptRevLexNeiDirCon</code></div>
+  <p>Methods <code>addOptRevLexNeiDir</code>, <code>dropLabel</code> and <code>addLargestNeighborAbove</code>. The same rule, written on the lists:</p>
+  <ol>
+    <li><b>Cross out:</b> if a and b are neighbors, remove b from the list of a and a from the list of b (<code>dropLabel</code> builds the shortened lists).</li>
+    <li><b>Read backwards:</b> <code>2 5</code> is read as <code>5 2</code>, largest first.</li>
+    <li><b>Compare like a dictionary:</b> at the first place that differs, the list of a must hold the smaller number.</li>
+  </ol>
+  <p>Same example, pair 1 and 2 of the square 1–2–3–4–1: list 1 = <code><s>2</s> 4</code>, list 2 = <code><s>1</s> 3</code>. Left: 4 against 3. Point 1 has the larger number, so <span class="bad">fail</span>, exactly like the table.</p>
+  <pre><code>if a, b not neighbors:  reverse(list a)            ≤lex  reverse(list b)
+if a, b neighbors:      reverse(list a without b)  ≤lex  reverse(list b without a)</code></pre>
+  <p>Why it matches the table: "the largest point that is a neighbor of only one of them" is exactly the first difference when the lists are read from their largest number. The cost: the solver has to build the shortened lists, which takes extra work.</p>
+</section>
+
+<section id="v3">
+  <div class="vhead"><span class="num">3</span><h2>Lists read in place, with a shortcut</h2><code>NeiDirOptCon</code></div>
+  <p>Method <code>addOptRevLexNeiDirOptimized</code>. No shortened lists: the two stored lists are read place by place, from the last (largest) place down. At the first place that is not skipped:</p>
+  <ul>
+    <li>both places hold the pair's own numbers (b in list a, a in list b): skip;</li>
+    <li>equal numbers: skip;</li>
+    <li><b>list a holds b: answer "pass" and stop</b> (the shortcut);</li>
+    <li>list b holds a: fail;</li>
+    <li>otherwise the smaller number must be in list a.</li>
+  </ul>
+  <p>It is small: d checks per pair. But the shortcut is a guess. Sometimes it says pass when the true answer is fail (see <a href="#optvsall">model 3 vs model 4</a>). It never says fail when the true answer is pass, so no graph is ever lost.</p>
+</section>
+
+<section id="v4">
+  <div class="vhead"><span class="num">4</span><h2>Lists read in place, exactly</h2><code>NeiDirOptAllCon</code></div>
+  <p>Method <code>addOptRevLexNeiDirOptimizedAllCases</code>. Like model 3, it reads the stored lists in place, but it never guesses. Picture two readers, one on each list, moving left together:</p>
+  <ul>
+    <li>When the reader of list <b>a</b> meets <b>b</b>, it skips it and moves one place ahead. The readers are now <b>shifted</b>: list a is read one place lower than list b.</li>
+    <li>When the reader of list <b>b</b> then meets <b>a</b>, it skips it too, and the readers are <b>aligned</b> again.</li>
+    <li>Equal numbers: keep going. The first different numbers decide.</li>
+  </ul>
+  <p>This gives exactly the verdict of models 1 and 2 for every pair, without building shortened lists. It costs 2d − 1 checks per pair, and the solver must remember whether the readers are shifted.</p>
+  <div class="zone">
+    <div class="walk" id="exPick"></div>
+    <div id="lists"></div>
+    <p class="say" id="say" aria-live="polite"></p>
+    <div class="walk"><button type="button" id="prev">Previous step</button><button type="button" id="next">Next step</button><button type="button" id="restart">Start again</button></div>
+  </div>
+  <p class="mut">Two lists taken alone, to show one pair test (points 3 and 6, neighbors, 5 neighbors each). In example 1, list 3 without 6 is <code>2 5 9 10</code> and list 6 without 3 is <code>1 5 9 10</code>: read backwards, 2 &gt; 1 at the end, so fail. Model 3 would stop at step 4 and say pass.</p>
+</section>
+
+<section id="optvsall">
+  <h2>Model 3 vs model 4: the shortcut and the full reading</h2>
+  <p class="lede">They differ in one single situation: when the list of a meets b, the other point of the pair.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Situation, at the first place that is not skipped</th><th>3 · NeiDirOpt (shortcut)</th><th>4 · NeiDirOptAll (full)</th></tr></thead>
+    <tbody>
+      <tr><td>List a holds b and list b holds a, at the same place</td><td>skip both</td><td>skip both</td></tr>
+      <tr><td><b>List a holds b</b></td><td><b>answer "pass" and stop</b></td><td><b>skip b, keep reading</b> (shifted)</td></tr>
+      <tr><td>List b holds a</td><td>fail</td><td>fail</td></tr>
+      <tr><td>Two ordinary numbers</td><td>equal: go on; different: smaller in list a passes</td><td>the same</td></tr>
+    </tbody>
+  </table></div>
+  <h3>The smallest example: points 1 and 4, which are neighbors</h3>
+  <div class="zone">
+    <div class="rowv"><b>List 1</b><span class="sl">3</span><span class="sl">4</span></div>
+    <div class="rowv"><b>List 4</b><span class="sl">1</span><span class="sl">2</span></div>
+  </div>
+  <div class="cmp">
+    <div><h3>Models 1 and 2 (exact)</h3>
+      <div class="rowv"><b>List 1</b><span class="sl">3</span><span class="sl drop">4</span></div>
+      <div class="rowv"><b>List 4</b><span class="sl drop">1</span><span class="sl">2</span></div>
+      <ol><li>Set aside 4 in list 1 and 1 in list 4.</li><li>Left: 3 against 2.</li><li>Point 3 is a neighbor of 1 only.</li></ol>
+      <p class="bad">Fail</p></div>
+    <div><h3>Model 3, the shortcut</h3>
+      <ol><li>Last place: list 1 shows 4, the other point of the pair.</li><li>Shortcut: answer pass and stop. The 3 and the 2 are never looked at.</li></ol>
+      <p class="ok">Pass (too generous)</p></div>
+    <div><h3>Model 4, the full reading</h3>
+      <ol><li>Last place: list 1 shows 4. Skip it; reader 1 moves one place ahead (shifted).</li><li>Now 3 (list 1) against 2 (list 4). 2 is an ordinary number, not 1.</li><li>3 &gt; 2.</li></ol>
+      <p class="bad">Fail, same as models 1 and 2</p></div>
+  </div>
+  <h3>Why model 3 still finds exactly the same graphs</h3>
+  <p>These lists come from a real graph: the pentagon numbered 1–3–5–2–4–1 (load it in <a href="#try">Try it</a>).</p>
+  <ul>
+    <li><b>Model 3 lets pairs 1 &amp; 4 and 2 &amp; 5 through</b>, but pair 1 &amp; 5 fails for all four models. One failing pair is enough: the numbering is removed anyway.</li>
+    <li><b>The shortcut can only say "pass" more often, never "fail" more often.</b> So it never drops a numbering the exact rule keeps, and can never lose a graph.</li>
+    <li>The extra numberings it lets through on one pair have always been caught by another pair: all four models return identical graphs on every size tested.</li>
+  </ul>
+</section>
+
+<section id="connected">
+  <h2>Keeping only connected graphs</h2>
+  <p>A graph is <b>connected</b> when you can walk from any point to any other along the lines. All four models add the same test, written for their storage:</p>
+  <div class="two">
+    <div class="zone"><p><b>Model 1, table</b> (<code>addUpperOffDiagonal</code>)</p><p>Every row except the last has a 1 to the right of the diagonal.</p></div>
+    <div class="zone"><p><b>Models 2, 3, 4, lists</b> (<code>addLargestNeighborAbove</code>)</p><p>For every point except the last, the last number of its list (its largest neighbor) is bigger than the point itself.</p></div>
+  </div>
+  <p>Both say: <b>every point except the last has a neighbor with a larger number</b>. Starting anywhere and always stepping to a larger neighbor, you must end at point n. So every point is joined to n, and the graph is connected. Try the "Two triangles" example: every pair passes, but point 3 has no larger neighbor, so all four models remove it.</p>
+  <p>Not every connected numbering passes this test, but the OptRevLex rule always keeps one that does. That is why the models with the connectivity test all use OptRevLex.</p>
+</section>
+
+<section id="summary">
+  <h2>The four models side by side</h2>
+  <div class="scroll"><table>
+    <thead><tr><th></th><th>1 · OptRevLexAdjCon</th><th>2 · OptRevLexNeiDirCon</th><th>3 · NeiDirOptCon</th><th>4 · NeiDirOptAllCon</th></tr></thead>
+    <tbody>
+      <tr><td><b>Graph stored as</b></td><td>table n × n of 0/1</td><td>lists n × d</td><td>lists n × d</td><td>lists n × d</td></tr>
+      <tr><td><b>Pair test</b></td><td>rows without columns a, b, read right to left</td><td>build shortened lists, read backwards</td><td>read in place, stop when list a meets b</td><td>read in place, shift past b and a</td></tr>
+      <tr><td><b>Exact for each pair?</b></td><td class="ok">yes</td><td class="ok">yes</td><td class="bad">no, sometimes too generous</td><td class="ok">yes</td></tr>
+      <tr><td><b>Work per pair</b></td><td>1 comparison of n−2 boxes</td><td>2 comparisons + shortened lists</td><td>d checks</td><td>2d − 1 checks</td></tr>
+      <tr><td><b>Connectivity</b></td><td>a 1 right of the diagonal</td><td colspan="3">largest neighbor above the point</td></tr>
+      <tr><td><b>Graphs found</b></td><td colspan="4">identical on every instance tested</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="results">
+  <h2>Results: the same counts for all four</h2>
+  <p>Fresh run of <code>Main</code> with the connectivity test on, every point with exactly d neighbors. "Kept" is the number of numberings each model returns; "real graphs" is the known number of different connected graphs.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Points n, neighbors d</th><th>1 · Adj</th><th>2 · NeiDir</th><th>3 · Opt</th><th>4 · OptAll</th><th>Real graphs</th></tr></thead>
+    <tbody id="res"></tbody>
+  </table></div>
+  <div class="facts">
+    <div><span class="big">Identical</span><p>All four models return the same count on every instance.</p></div>
+    <div><span class="big">0 graphs lost</span><p>Every real graph is found at least once. A brute-force check on 563,708 pairs (all regular graphs up to 8 points) confirmed that models 1, 2 and 4 give the same verdict on every pair, and model 3 never fails a pair they pass.</p></div>
+    <div><span class="big">Some repeats left</span><p>The rule removes most repeats, not all: with 8 points and 3 neighbors, 14 numberings remain for 5 real graphs. Repeats cost time, never correctness.</p></div>
+  </div>
+  <p class="mut">Every run took under 0.1 s, too short to rank the models by speed. Peak memory: model 1 lowest, then 3, then 4, then 2.</p>
+</section>
+
+<section id="words">
+  <h2>Words used on this page</h2>
+  <dl>
+    <dt>Graph</dt><dd>Points (vertices) joined by lines (edges).</dd>
+    <dt>Neighbor</dt><dd>A point joined to another by a line.</dd>
+    <dt>Numbering</dt><dd>A choice of the numbers 1…n for the points. The same graph has many.</dd>
+    <dt>Adjacency table</dt><dd>A square table with a 1 where two points are joined and 0 elsewhere.</dd>
+    <dt>Symmetry breaking</dt><dd>Extra rules that drop most numberings of the same graph, so each graph is listed (almost) once.</dd>
+    <dt>Lexicographic</dt><dd>Dictionary order, applied to lists of numbers.</dd>
+    <dt>OptRevLex</dt><dd>The rule of this page: for every pair, compare from the largest point down, after setting the pair aside.</dd>
+    <dt>Connected</dt><dd>You can walk from any point to any other along the lines.</dd>
+    <dt>CP solver</dt><dd>Constraint Programming software that searches for every solution of a set of rules (here IBM CP Optimizer).</dd>
+  </dl>
+</section>
+
+</main>
+<footer><div class="in">Source: <code>CpModels.java</code> and <code>Main.java</code>, branch <code>boundgraphs</code>: the four connectivity columns of <code>Main.columns()</code>.</div></footer>
+
+<script>
+{
+const presets = [
+  {name: 'Square 1-2-3-4-1', text: '1: 2 4\n2: 1 3\n3: 2 4\n4: 1 3'},
+  {name: 'Square 1-2-4-3-1', text: '1: 2 3\n2: 1 4\n3: 1 4\n4: 2 3'},
+  {name: 'Square 1-3-2-4-1', text: '1: 3 4\n2: 3 4\n3: 1 2\n4: 1 2'},
+  {name: 'Pentagon 1-3-5-2-4-1', text: '1: 3 4\n2: 4 5\n3: 1 5\n4: 1 2\n5: 2 3'},
+  {name: 'Prism', text: '1: 2 3 4\n2: 1 3 5\n3: 1 2 6\n4: 1 5 6\n5: 2 4 6\n6: 3 4 5'},
+  {name: 'Two groups of three', text: '1: 3 4 5\n2: 3 4 5\n3: 1 2 6\n4: 1 2 6\n5: 1 2 6\n6: 3 4 5'},
+  {name: 'Two triangles (not connected)', text: '1: 2 3\n2: 1 3\n3: 1 2\n4: 5 6\n5: 4 6\n6: 4 5'}
+];
+const results = [
+  ['4, 2', 1, 1], ['5, 2', 1, 1], ['6, 3', 2, 2], ['8, 2', 1, 1], ['8, 3', 14, 5], ['8, 4', 13, 6], ['10, 3', 129, 19]
+];
+const $ = id => document.getElementById(id);
+const src = $('src'), svg = $('g');
+let sel = null;
+
+function parse(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean), r = [];
+  for (const l of lines) {
+    const m = l.match(/^(\d+)\s*:\s*([\d\s]*)$/);
+    if (!m) return {err: 'Each line must look like "3: 1 4 5".'};
+    const ns = m[2].trim() ? m[2].trim().split(/\s+/).map(Number) : [];
+    r[+m[1] - 1] = [...new Set(ns)].sort((x, y) => x - y);
+  }
+  const n = r.length;
+  if (n < 3 || n > 12) return {err: 'Use between 3 and 12 points, numbered 1, 2, 3, …'};
+  for (let i = 0; i < n; i++) {
+    if (!r[i]) return {err: 'Point ' + (i + 1) + ' has no line.'};
+    for (const v of r[i]) {
+      if (v < 1 || v > n) return {err: 'Point ' + (i + 1) + ' lists ' + v + ', which is not a point.'};
+      if (v === i + 1) return {err: 'Point ' + v + ' cannot be its own neighbor.'};
+      if (!r[v - 1] || !r[v - 1].includes(i + 1)) return {err: (i + 1) + ' lists ' + v + ' but ' + v + ' does not list ' + (i + 1) + '.'};
+    }
+  }
+  const d = r[0].length;
+  if (!d || r.some(x => x.length !== d)) return {err: 'Every point must have the same number of neighbors.'};
+  return {rows: r};
+}
+
+// Dictionary comparison of two arrays, with the reason.
+function lex(x, y) {
+  let k = 0;
+  while (k < x.length && k < y.length && x[k] === y[k]) k++;
+  if (k < x.length && k < y.length) return {ok: x[k] < y[k], why: x[k] + (x[k] < y[k] ? ' < ' : ' > ') + y[k]};
+  return {ok: x.length <= y.length, why: 'equal'};
+}
+// 1 · Adj (addOptRevLex): rows without columns a, b, read right to left.
+function adjTest(r, a, b) {
+  const cols = [];
+  for (let c = r.length; c >= 1; c--) if (c !== a && c !== b) cols.push(c);
+  const xa = cols.map(c => r[a - 1].includes(c) ? 1 : 0), xb = cols.map(c => r[b - 1].includes(c) ? 1 : 0);
+  const t = lex(xa, xb);
+  let k = 0; while (k < cols.length && xa[k] === xb[k]) k++;
+  t.why = k < cols.length ? 'column ' + cols[k] + ': ' + xa[k] + ' vs ' + xb[k] : 'equal';
+  return Object.assign(t, {cols, xa, xb});
+}
+// 2 · NeiDir (addOptRevLexNeiDir): cross out, read backwards, compare.
+function neiTest(r, a, b) {
+  const adj = r[a - 1].includes(b);
+  const la = r[a - 1].filter(x => !(adj && x === b)).reverse(), lb = r[b - 1].filter(x => !(adj && x === a)).reverse();
+  return Object.assign(lex(la, lb), {la, lb});
+}
+// 3 · Opt (addOptRevLexNeiDirOptimized): in place, stop when list a meets b.
+function optTest(r, a, b) {
+  const x = r[a - 1], y = r[b - 1];
+  for (let k = x.length - 1; k >= 0; k--) {
+    if (x[k] === b && y[k] === a) continue;
+    if (x[k] === b) return {ok: true, why: 'list ' + a + ' meets ' + b + ', shortcut'};
+    if (y[k] === a) return {ok: false, why: 'list ' + b + ' meets ' + a};
+    if (x[k] === y[k]) continue;
+    return {ok: x[k] < y[k], why: x[k] + (x[k] < y[k] ? ' < ' : ' > ') + y[k]};
+  }
+  return {ok: true, why: 'equal'};
+}
+// 4 · OptAll (addOptRevLexNeiDirOptimizedAllCases): in place, shifted readers.
+function trace(a, b, x, y) {
+  const st = [], da = [], db = [];
+  let k = x.length - 1, sh = false, res = null;
+  const push = (pa, pb, text, end) => st.push({pa, pb, da: da.slice(), db: db.slice(), text, end});
+  push(-1, -1, 'Lists ' + a + ' and ' + b + ' are read from the right (largest number) to the left.' + (x.includes(b) ? ' ' + a + ' and ' + b + ' are neighbors, so ' + b + ' will be skipped in list ' + a + ' and ' + a + ' in list ' + b + '.' : ''));
+  while (res === null) {
+    if (k < 0) { res = true; push(-1, -1, 'Nothing left and no difference: the lists are equal.', 'pass'); break; }
+    if (!sh) {
+      const p = x[k], q = y[k];
+      if (p === b && q === a) { da.push(k); db.push(k); push(k, k, 'Aligned. Both readers meet the pair\'s own numbers: skip both.'); k--; }
+      else if (p === b) { da.push(k); sh = true; push(k, k, 'Aligned. List ' + a + ' holds ' + b + ': skip it. Reader ' + a + ' moves one place ahead, the readers are now <b>shifted</b>. (Model 3 stops here and says pass.)'); if (k === 0) { res = true; push(-1, -1, 'Nothing left in list ' + a + ': pass.', 'pass'); } }
+      else if (q === a) { res = false; push(k, k, 'Aligned. List ' + b + ' holds ' + a + ' first: list ' + a + ' is larger here.', 'fail'); }
+      else if (p === q) { push(k, k, 'Aligned. ' + p + ' = ' + q + ': equal, move on.'); k--; }
+      else { res = p < q; push(k, k, 'Aligned. ' + p + (res ? ' < ' : ' > ') + q + ': the first difference decides.', res ? 'pass' : 'fail'); }
+    } else {
+      const p = x[k - 1], q = y[k];
+      if (q === a) { db.push(k); sh = false; push(k - 1, k, 'Shifted. List ' + b + ' holds ' + a + ': skip it too. The readers are <b>aligned</b> again.'); k--; }
+      else if (p === q) { push(k - 1, k, 'Shifted. ' + p + ' = ' + q + ': equal, move on (still shifted).'); k--; if (k === 0) { res = true; push(-1, -1, 'Nothing left in list ' + a + ': pass.', 'pass'); } }
+      else { res = p < q; push(k - 1, k, 'Shifted. ' + p + (res ? ' < ' : ' > ') + q + ': the first difference decides.', res ? 'pass' : 'fail'); }
+    }
+  }
+  return st;
+}
+function allTest(r, a, b) {
+  const st = trace(a, b, r[a - 1], r[b - 1]), last = st[st.length - 1];
+  return {ok: last.end === 'pass', why: st.some(s => /shifted<\/b>/.test(s.text)) ? 'shifted past ' + b : 'no shift needed'};
+}
+const conNei = r => r.slice(0, -1).every((ns, i) => ns[ns.length - 1] > i + 1);
+const models = [
+  {title: '1 · OptRevLexAdjCon', test: adjTest, con: r => r.slice(0, -1).every((ns, i) => ns.some(v => v > i + 1))},
+  {title: '2 · OptRevLexNeiDirCon', test: neiTest, con: conNei},
+  {title: '3 · NeiDirOptCon', test: optTest, con: conNei},
+  {title: '4 · NeiDirOptAllCon', test: allTest, con: conNei}
+];
+
+function pairsOf(n) { const p = []; for (let a = 1; a <= n; a++) for (let b = a + 1; b <= n; b++) p.push([a, b]); return p; }
+
+function matrix(r, a, b, hiCols) {
+  let h = '<table class="mat"><tr><th></th>' + r.map((_, c) => '<th>' + (c + 1) + '</th>').join('') + '</tr>';
+  for (let i = 1; i <= r.length; i++) {
+    if (a && i !== a && i !== b) continue;
+    h += '<tr><th>' + i + '</th>' + r.map((_, c) => {
+      const col = c + 1, v = r[i - 1].includes(col) ? 1 : 0;
+      const cls = a && (col === a || col === b) ? ' class="x"' : hiCols && hiCols.includes(col) ? ' class="hi"' : '';
+      return '<td' + cls + '>' + v + '</td>';
+    }).join('') + '</tr>';
+  }
+  return h + '</table>';
+}
+
+function draw(target, r, hi, size) {
+  const n = r.length, W = size ? size[0] : 320, H = size ? size[1] : 300, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 34;
+  const pos = r.map((_, i) => [cx + R * Math.sin(2 * Math.PI * i / n), cy - R * Math.cos(2 * Math.PI * i / n)]);
+  let s = '';
+  r.forEach((ns, i) => ns.forEach(v => {
+    if (v - 1 > i) {
+      const on = hi && hi[0] === i + 1 && hi[1] === v;
+      s += '<line x1="' + pos[i][0] + '" y1="' + pos[i][1] + '" x2="' + pos[v - 1][0] + '" y2="' + pos[v - 1][1] + '" stroke="' + (on ? 'var(--bad)' : 'var(--ink)') + '" stroke-width="' + (on ? 4 : 2) + '"' + (on ? ' stroke-dasharray="7 5"' : '') + '/>';
+    }
+  }));
+  pos.forEach((p, i) => {
+    const on = hi && (hi[0] === i + 1 || hi[1] === i + 1);
+    s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="17" fill="' + (on ? 'var(--blue)' : 'var(--bg)') + '" stroke="var(--blue)" stroke-width="2.5"/><text x="' + p[0] + '" y="' + (p[1] + 6) + '" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-size="17" font-weight="600" fill="' + (on ? '#fff' : 'var(--ink)') + '">' + (i + 1) + '</text>';
+  });
+  target.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  target.innerHTML = s;
+}
+
+const pf = ok => '<span class="' + (ok ? 'ok' : 'bad') + '">' + (ok ? 'pass' : 'fail') + '</span>';
+
+function render() {
+  presetsEl.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(presets[i].text === src.value.trim())));
+  const res = parse(src.value);
+  if (res.err) {
+    $('cards').innerHTML = '<div class="card err"><b>Not a valid graph yet</b><small></small></div>';
+    $('cards').querySelector('small').textContent = res.err;
+    $('pairs').innerHTML = ''; $('detail').innerHTML = ''; svg.innerHTML = ''; return;
+  }
+  const r = res.rows, ps = pairsOf(r.length);
+  const tab = ps.map(([a, b]) => models.map(m => m.test(r, a, b)));
+  $('cards').innerHTML = models.map((m, mi) => {
+    const f = tab.findIndex(t => !t[mi].ok), con = m.con(r), keep = f < 0 && con;
+    const why = f >= 0 ? 'First failing pair: ' + ps[f][0] + ' & ' + ps[f][1] + '.' : con ? 'All ' + ps.length + ' pairs and the connected test pass.' : 'All pairs pass, but the connected test fails.';
+    return '<div class="card ' + (keep ? 'ok' : 'bad') + '"><b>' + m.title + '</b><strong>' + (keep ? 'Kept' : 'Removed') + '</strong><small>' + why + '</small></div>';
+  }).join('');
+  if (sel === null || sel >= ps.length) { sel = tab.findIndex(t => !t[1].ok); if (sel < 0) sel = 0; }
+  $('pairs').innerHTML = ps.map(([a, b], i) => '<tr tabindex="0" data-i="' + i + '"' + (i === sel ? ' class="sel"' : '') + '><td>' + a + ' & ' + b + '</td><td>' + (r[a - 1].includes(b) ? 'yes' : 'no') + '</td>' +
+    tab[i].map((t, mi) => '<td' + (mi === 2 && t.ok !== tab[i][1].ok ? ' class="diff"' : '') + '>' + pf(t.ok) + '</td>').join('') + '</tr>').join('');
+  const [a, b] = ps[sel], t = tab[sel], adj = r[a - 1].includes(b);
+  const strike = (p, o) => r[p - 1].map(x => adj && x === o ? '<s>' + x + '</s>' : x).join(' ');
+  $('detail').innerHTML = '<h3>Pair ' + a + ' & ' + b + (adj ? ' (neighbors)' : ' (not neighbors)') + '</h3><dl>' +
+    '<dt>1 · Adj</dt><dd>Rows ' + a + ' and ' + b + ' without columns ' + a + ', ' + b + ', read from column ' + t[0].cols[0] + ' down: <code>' + t[0].xa.join(' ') + '</code> vs <code>' + t[0].xb.join(' ') + '</code>; ' + t[0].why + ': ' + pf(t[0].ok) + '</dd>' +
+    '<dt>2 · NeiDir</dt><dd>List ' + a + ' <code>' + strike(a, b) + '</code>, list ' + b + ' <code>' + strike(b, a) + '</code>, read backwards: <code>' + (t[1].la.join(' ') || '(empty)') + '</code> vs <code>' + (t[1].lb.join(' ') || '(empty)') + '</code>; ' + t[1].why + ': ' + pf(t[1].ok) + '</dd>' +
+    '<dt>3 · Opt</dt><dd>Read in place from the last place; ' + t[2].why + ': ' + pf(t[2].ok) + '</dd>' +
+    '<dt>4 · OptAll</dt><dd>Read in place, ' + t[3].why + ': ' + pf(t[3].ok) + ' (always the verdict of 1 and 2)</dd></dl>';
+  draw(svg, r, ps[sel]);
+}
+
+const presetsEl = $('presets');
+presetsEl.innerHTML = presets.map((p, i) => '<button type="button" data-p="' + i + '">' + p.name + '</button>').join('');
+presetsEl.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; src.value = presets[+b.dataset.p].text; sel = null; render(); });
+src.addEventListener('input', () => { sel = null; render(); });
+const pick = e => { const tr = e.target.closest('tr'); if (!tr) return; sel = +tr.dataset.i; render(); $('pairs').querySelector('tr.sel')?.focus(); };
+$('pairs').addEventListener('click', pick);
+$('pairs').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); } });
+
+// The three numberings of the square
+$('three').innerHTML = presets.slice(0, 3).map((p, i) => '<figure><svg id="sq' + i + '" role="img" aria-label="' + p.name + '"></svg><figcaption><b>' + p.name + '</b>: ' + (i === 1 ? '<span class="ok">kept</span>' : '<span class="bad">removed</span>') + ' by all four models</figcaption></figure>').join('');
+presets.slice(0, 3).forEach((p, i) => draw($('sq' + i), parse(p.text).rows, null, [220, 200]));
+
+// Tables of "Two ways to store" and model 1
+$('matB').innerHTML = matrix(parse(presets[1].text).rows);
+$('matA').innerHTML = matrix(parse(presets[0].text).rows, 1, 2, [4]);
+
+// Results
+$('res').innerHTML = results.map(([nd, k, real]) => '<tr><td>' + nd + '</td>' + ('<td>' + k + '</td>').repeat(4) + '<td><b>' + real + '</b></td></tr>').join('');
+
+// Model 4 walkthrough
+const ex = [
+  {name: 'Example 1: fail (model 3 says pass)', ra: [2, 5, 6, 9, 10], rb: [1, 3, 5, 9, 10]},
+  {name: 'Example 2: pass', ra: [1, 5, 6, 9, 10], rb: [2, 3, 5, 9, 10]}
+];
+let cur = 0, step = 0, steps = trace(3, 6, ex[0].ra, ex[0].rb);
+const cells = (row, p, dropped, done) => row.map((v, k) => '<span class="sl' + (k === p ? ' cur' : dropped.includes(k) ? ' drop' : k > done ? ' done' : '') + '">' + v + '</span>').join('');
+function show() {
+  const e = ex[cur], s = steps[step], none = step ? -1 : 99;
+  $('lists').innerHTML = '<div class="rowv"><b>List of 3</b>' + cells(e.ra, s.pa, s.da, s.pa === -1 ? none : s.pa) + '</div><div class="rowv"><b>List of 6</b>' + cells(e.rb, s.pb, s.db, s.pb === -1 ? none : s.pb) + '</div>';
+  $('say').innerHTML = '<span class="tag">Step ' + (step + 1) + ' of ' + steps.length + '</span>' + s.text + (s.end ? ' <span class="' + (s.end === 'pass' ? 'ok' : 'bad') + '">Result: ' + s.end + '.</span>' : '');
+  $('prev').disabled = step === 0; $('next').disabled = step === steps.length - 1;
+  $('exPick').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === cur)));
+}
+$('exPick').innerHTML = ex.map((e, i) => '<button type="button" data-e="' + i + '">' + e.name + '</button>').join('');
+$('exPick').addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; cur = +b.dataset.e; steps = trace(3, 6, ex[cur].ra, ex[cur].rb); step = 0; show(); });
+$('prev').addEventListener('click', () => { if (step > 0) { step--; show(); } });
+$('next').addEventListener('click', () => { if (step < steps.length - 1) { step++; show(); } });
+$('restart').addEventListener('click', () => { step = 0; show(); });
+
+src.value = presets[0].text;
+render();
+show();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>addOptRevLexNeiDirOptimizedAllCases, explained</title>
+<meta name="claude:search" content="A technical walkthrough of how one symmetry-breaking constraint of a CP Optimizer graph model is encoded: a two-state reader (aligned and shifted) that compares two neighbor lists slot by slot from the last slot. It shows the state diagram, the formulas, the Java code block by block, and an interactive trace table where the reader enters two rows and sees every posted constraint evaluated. Engineering datasheet look in blue, white and black.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0b0b,#e8ebf5);--mut:light-dark(#4a5060,#9aa3ba);
+  --blue:light-dark(#1240e0,#5b80ff);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2ee,#26304f);
+  --ok:light-dark(#0f7a3e,#4fd08a);--bad:light-dark(#c2261b,#ff7a6e);--sh:light-dark(#b25d00,#ffb35c);--strip:#1240e0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;background:var(--zone);padding:1px 5px;border-radius:4px}
+pre{background:var(--zone);padding:12px 14px;border-radius:8px;line-height:1.45;margin:8px 0 14px}pre code{background:none;padding:0;overflow-wrap:normal}
+html{scroll-padding-top:72px}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1}
+header{background:var(--strip);color:#fff}
+header .in,main section,nav .in,footer .in{max-width:1240px;margin:0 auto;padding-inline:20px}
+header .in{padding-block:28px 24px}
+header h1{font-size:clamp(26px,4vw,44px);margin:0 0 10px;color:#fff;overflow-wrap:anywhere}
+header p{margin:0;max-width:76ch;color:#dfe6ff;font-size:17px}
+nav{border-bottom:1px solid var(--line);background:var(--bg)}
+nav .in{display:flex;gap:6px 18px;overflow-x:auto;white-space:nowrap;padding-block:10px;font-size:14px}
+nav a{color:var(--blue);text-decoration:none;flex:none}nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+section{padding-block:34px}
+section+section{border-top:1px solid var(--line)}
+h2{font-size:clamp(23px,3vw,31px);margin:0 0 14px}
+h3{font-size:19px;margin:24px 0 8px;color:var(--blue)}
+p,li{max-width:76ch}
+.lede{font-size:18px}
+.zone{background:var(--zone);border-radius:10px;padding:16px 18px;margin:16px 0}
+.zone p:first-child{margin-top:0}.zone p:last-child{margin-bottom:0}
+.lab{display:grid;gap:22px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;background:var(--zone);border-radius:10px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--blue);background:var(--bg);color:var(--blue);cursor:pointer}
+button[aria-pressed=true]{background:var(--blue);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.form{display:grid;gap:10px 14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+label{font-weight:600;font-size:14px;display:block;margin:0 0 4px}
+input{width:100%;font:16px ui-monospace,Menlo,Consolas,monospace;padding:9px 10px;min-height:44px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.verdict{font:600 19px "Space Grotesk",sans-serif;padding:10px 14px;border-radius:10px;margin:14px 0;border:2px solid currentColor}
+.verdict small{display:block;font:400 14.5px Inter,sans-serif;color:var(--ink);margin-top:2px}
+.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--bad)}.verdict.err{color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;font-size:13px;color:var(--mut)}
+.tr td,.tr th{text-align:center;font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
+.tr th{font-family:Inter,sans-serif}
+.T{color:var(--ok);font-weight:600}.F{color:var(--mut)}.V{background:var(--bad);color:#fff;font-weight:600;border-radius:4px}.na{color:var(--mut)}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.mut{color:var(--mut);font-size:14px}
+.f{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;background:var(--zone);border-radius:8px;padding:12px 14px;line-height:1.75;overflow-x:auto;white-space:pre;margin:8px 0 14px}
+.tag{display:inline-block;font:600 12.5px Inter,sans-serif;padding:1px 7px;border-radius:5px;background:var(--blue);color:#fff;margin-right:4px;vertical-align:1px}
+.tag.s{background:var(--sh)}
+.blk{display:grid;gap:4px 20px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+@media(max-width:860px){.blk{grid-template-columns:minmax(0,1fr)}}
+.blk pre{margin:0}
+.facts{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:16px 0}
+.facts div{background:var(--zone);border-radius:10px;padding:14px 16px}
+.big{font:600 clamp(24px,3.4vw,34px) "Space Grotesk",sans-serif;color:var(--blue);line-height:1.05;display:block}
+.facts p{margin:6px 0 0;font-size:14.5px}
+footer{border-top:1px solid var(--line)}footer .in{padding-block:20px;color:var(--mut);font-size:14px}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+
+<header><div class="in">
+  <h1>How addOptRevLexNeiDirOptimizedAllCases is encoded</h1>
+  <p>One pair of rows, read from the last slot down by a reader with two states, <b>aligned</b> and <b>shifted</b>. For each slot the method posts at most two implications, and the states are passed down as Boolean expressions with no new variables. The result is exactly <code>rev(M[i] ∖ {j+1}) ≤lex rev(M[j] ∖ {i+1})</code>, without building the shortened rows.</p>
+</div></header>
+
+<nav aria-label="Sections"><div class="in">
+  <a href="#machine">State machine</a><a href="#goal">What it must enforce</a><a href="#formulas">Formulas</a><a href="#code">The code, block by block</a><a href="#cases">Why each case is right</a><a href="#trace">Trace a pair</a><a href="#cost">Size and comparison</a>
+</div></nav>
+
+<main>
+
+<section id="machine">
+  <h2>The idea: a reader with two states</h2>
+  <div class="lab">
+    <div>
+      <svg id="sm" viewBox="0 0 560 420" role="img" aria-label="State diagram: aligned and shifted states, with pass and fail exits"></svg>
+    </div>
+    <div>
+      <p class="lede">For a pair i &lt; j, write <b>a = i+1</b> and <b>b = j+1</b> (the labels as stored in the rows). Slot k of row i is <b>x</b>, slot k of row j is <b>y</b>, and <b>x′</b> is slot k−1 of row i.</p>
+      <ul>
+        <li><span class="tag">Aligned at k</span> compare x with y. Every slot above k was skipped.</li>
+        <li><span class="tag s">Shifted at k</span> row i has already dropped b, so compare x′ (one slot lower in row i) with y.</li>
+      </ul>
+      <p>Going from aligned to shifted <b>does not use up a slot</b>: the reader stays on slot k of row j and only moves on in row i. That is the whole trick that replaces <code>dropLabel</code>: the shift sits in the state, not in a rebuilt array.</p>
+      <p>The first slot that is not skipped decides. <span class="ok">pass</span> and <span class="bad">fail</span> are not states. "Pass" means no state is carried down, so the lower slots are unconstrained. "Fail" means the implication posted at this slot is violated.</p>
+    </div>
+  </div>
+</section>
+
+<section id="goal">
+  <h2>What it must enforce</h2>
+  <p>The exact reference is <code>addOptRevLexNeiDir</code> (and, on the table, the Adj OptRevLex). For every pair i &lt; j:</p>
+  <div class="f">i, j adjacent:      rev(M[i] ∖ {b})  ≤lex  rev(M[j] ∖ {a})      (d−1 slots each)
+i, j not adjacent:  rev(M[i])        ≤lex  rev(M[j])             (d slots each)</div>
+  <p>Two facts of the base model make an in-place reading possible:</p>
+  <ul>
+    <li><b>Rows are sorted.</b> Reading from slot d−1 down to 0 is reading the neighbors from the largest down: <code>rev</code> costs nothing.</li>
+    <li><b>Row i never holds a, row j never holds b</b> (no self-loop). So x = y can never be one of the two labels, and "x = b" or "y = a" are the only places where the labels show up. In an adjacent pair, b appears exactly once in row i and a exactly once in row j. In a non-adjacent pair neither appears, so the reader never leaves the aligned state and the constraint is the plain lex order.</li>
+  </ul>
+</section>
+
+<section id="formulas">
+  <h2>The formulas</h2>
+  <p>Slots k = d−1 … 0. <b>A<sub>k</sub></b> = "slot k is reached aligned", <b>S<sub>k</sub></b> = "slot k is reached shifted", <b>S↓<sub>k</sub></b> = "shifted, carried down from slot k+1". Start: A<sub>d−1</sub> = true, S↓<sub>d−1</sub> = false.</p>
+  <div class="f">(1)  A<sub>k</sub>  ⇒  x<sub>k</sub>=b  ∨  (y<sub>k</sub>≠a ∧ x<sub>k</sub>≤y<sub>k</sub>)                               posted, every k
+
+(3)  S<sub>k</sub>  =  S↓<sub>k</sub>  ∨  (A<sub>k</sub> ∧ x<sub>k</sub>=b ∧ y<sub>k</sub>≠a)                         expression, k ≥ 1
+(4)  S<sub>k</sub>  ⇒  y<sub>k</sub>=a  ∨  x<sub>k−1</sub>≤y<sub>k</sub>                                    posted, k ≥ 1
+
+(2)  A<sub>k−1</sub> =  [A<sub>k</sub> ∧ ((x<sub>k</sub>=b ∧ y<sub>k</sub>=a) ∨ x<sub>k</sub>=y<sub>k</sub>)]  ∨  (S<sub>k</sub> ∧ y<sub>k</sub>=a)     expression
+(5)  S↓<sub>k−1</sub> = S<sub>k</sub> ∧ x<sub>k−1</sub>=y<sub>k</sub>                                       expression</div>
+  <p>Only (1) and (4) are added to the model. (2), (3) and (5) are expressions that become the premises of the next slot's (1) and (4). An implication with a false premise is satisfied, so once A and S are both false (the pair has been decided "pass"), nothing below is constrained.</p>
+</section>
+
+<section id="code">
+  <h2>The code, block by block</h2>
+  <p><code>CpModels.java</code>, line 320. Each block of the loop body, next to what it does.</p>
+
+  <div class="blk">
+    <pre><code>for (int i = 0; i &lt; n; i++) {
+  for (int j = i + 1; j &lt; n; j++) {
+    IloConstraint aligned = null;
+    IloConstraint shiftedFromAbove = null;</code></pre>
+    <div><p><b>Every pair i &lt; j</b>, not only consecutive rows (the order is not transitive).</p>
+    <p>The two states for the current slot. <code>null</code> is a cheap constant: <code>aligned == null</code> means <b>true</b> (A<sub>d−1</sub>), <code>shiftedFromAbove == null</code> means <b>false</b> (S↓<sub>d−1</sub>). This avoids posting <code>ifThen(true, …)</code> or <code>or(false, …)</code>.</p></div>
+  </div>
+
+  <div class="blk">
+    <pre><code>for (int k = d - 1; k &gt;= 0; k--) {
+  IloIntVar x = M[i][k];
+  IloIntVar y = M[j][k];
+  IloConstraint xj = cp.eq(x, j + 1);
+  IloConstraint yi = cp.eq(y, i + 1);</code></pre>
+    <div><p>Read from the <b>last slot</b> (largest neighbor) down. <code>xj</code>: row i holds b here. <code>yi</code>: row j holds a here. Both are reused several times below; the same Java object is shared, not rebuilt.</p></div>
+  </div>
+
+  <div class="blk">
+    <pre><code>IloConstraint ok = cp.or(xj,
+        cp.and(cp.not(yi), cp.le(x, y)));
+cp.add(aligned == null ? ok
+        : cp.ifThen(aligned, ok));</code></pre>
+    <div><p><b>Formula (1)</b>, the aligned test. If slot k is reached aligned:</p>
+    <ul><li><code>xj</code>: accepted here; the decision moves to the shifted state below.</li>
+    <li><code>¬yi ∧ x ≤ y</code>: x &lt; y passes, x = y is skipped.</li>
+    <li>Everything else is rejected: <code>yi</code> without <code>xj</code>, or x &gt; y.</li></ul>
+    <p>(<code>xj ∧ yi</code> satisfies <code>ok</code> through <code>xj</code>, and is then skipped by (2).)</p></div>
+  </div>
+
+  <div class="blk">
+    <pre><code>if (k == 0) break;</code></pre>
+    <div><p>Slot 0 is the last one: row i has no slot −1, so there is no shifted test and no state to pass on. Any shifted state reaching slot 0 is left unconstrained, which is correct (see <a href="#cases">the last case</a>).</p></div>
+  </div>
+
+  <div class="blk">
+    <pre><code>IloConstraint enter = cp.and(xj, cp.not(yi));
+if (aligned != null)
+    enter = cp.and(aligned, enter);
+IloConstraint shifted = (shiftedFromAbove == null)
+    ? enter : cp.or(shiftedFromAbove, enter);</code></pre>
+    <div><p><b>Formula (3)</b>. Slot k is read shifted if the shift was carried down from above, or it starts right here: aligned, row i shows b, and row j does not show a at the same slot.</p></div>
+  </div>
+
+  <div class="blk">
+    <pre><code>IloIntVar xs = M[i][k - 1];
+cp.add(cp.ifThen(shifted,
+        cp.or(yi, cp.le(xs, y))));</code></pre>
+    <div><p><b>Formula (4)</b>, the shifted test: x′ = M[i][k−1] against y = M[j][k].</p>
+    <ul><li><code>yi</code>: row j drops a too: accepted, realigned below.</li>
+    <li><code>xs ≤ y</code>: xs &lt; y passes, xs = y stays shifted.</li>
+    <li>xs &gt; y: rejected.</li></ul></div>
+  </div>
+
+  <div class="blk">
+    <pre><code>IloConstraint skipped = cp.or(cp.and(xj, yi),
+                              cp.eq(x, y));
+IloConstraint stayAligned = (aligned == null)
+    ? skipped : cp.and(aligned, skipped);
+aligned = cp.or(stayAligned, cp.and(shifted, yi));
+shiftedFromAbove = cp.and(shifted, cp.eq(xs, y));</code></pre>
+    <div><p><b>Formulas (2) and (5)</b>, the states for slot k−1.</p>
+    <ul><li><b>Aligned at k−1</b>: aligned at k and the slot was skipped (both labels side by side, or x = y), <i>or</i> shifted at k and row j dropped a here (both rows have now lost their label, so they line up again).</li>
+    <li><b>Shifted at k−1</b>: shifted at k and x′ = y (a tie, keep reading shifted).</li></ul>
+    <p>The Java variables are overwritten: <code>aligned</code> and <code>shiftedFromAbove</code> now hold the premises for the next iteration.</p></div>
+  </div>
+</section>
+
+<section id="cases">
+  <h2>Why each case is right</h2>
+  <p>Assume i and j are adjacent (otherwise <code>xj</code> and <code>yi</code> are always false: S never becomes true, A<sub>k−1</sub> = A<sub>k</sub> ∧ x=y, and (1) is the textbook lex encoding on the reversed rows).</p>
+  <div class="scroll"><table>
+    <thead><tr><th>State, event</th><th>Encoding</th><th>Why it equals the reference order</th></tr></thead>
+    <tbody>
+      <tr><td><span class="tag">A</span> x = b, y = a</td><td>(1) holds, (2) aligned at k−1</td><td>Both labels sit in the same slot: both are deleted by <code>dropLabel</code>, and the slots below line up exactly.</td></tr>
+      <tr><td><span class="tag">A</span> x = b, y ≠ a</td><td>(1) holds, (3) shifted at k</td><td>b is deleted from row i only, so row i's next value, x′ = M[i][k−1], is compared with the same y.</td></tr>
+      <tr><td><span class="tag">A</span> y = a, x ≠ b</td><td>(1) violated: <span class="bad">fail</span></td><td>The slots above are equal and none was b, so b lies below slot k in row i, hence x &gt; b &gt; a = y. In the reference, x is compared with row j's next value M[j][k−1] &lt; a &lt; x: fail. Rejecting at once is exact.</td></tr>
+      <tr><td><span class="tag">A</span> x = y</td><td>(2) aligned at k−1</td><td>A tie: go on. It can never involve a label (row i has no a, row j has no b).</td></tr>
+      <tr><td><span class="tag">A</span> x ≠ y, no label</td><td>(1) decides; A, S false below</td><td>The first difference of the reversed rows: x &lt; y passes, x &gt; y fails.</td></tr>
+      <tr><td><span class="tag s">S</span> y = a</td><td>(4) holds, (2) aligned at k−1</td><td>Row j deletes a here: both rows have lost one slot, x′ and M[j][k−1] are next to each other again.</td></tr>
+      <tr><td><span class="tag s">S</span> x′ = y</td><td>(4) holds, (5) shifted at k−1</td><td>A tie, still shifted. x′ ≠ b because b was already passed and the row is strictly increasing.</td></tr>
+      <tr><td><span class="tag s">S</span> x′ ≠ y, y ≠ a</td><td>(4) decides; A, S false below</td><td>The first difference, shifted by one in row i.</td></tr>
+      <tr><td>Reach slot 0 shifted, or x = b at slot 0</td><td>nothing posted: <span class="ok">pass</span></td><td>Row i has no more values. Row j still holds a (it was not met above), so it is in slot 0 and is deleted too: every compared value was equal, and equal rows pass.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="mut">The method's Javadoc reports a check against <code>addOptRevLexNeiDir</code>'s order on every pair of rows for n ≤ 8, d ≤ 4. Two new checks for this page found no difference either: every valid pair of rows for n ≤ 7, d ≤ 4, empty slots included (79,514 pairs, using the trace code below), and every pair of every regular graph up to n = 8 (563,708 pairs).</p>
+</section>
+
+<section id="trace">
+  <h2>Trace a pair: every state and every posted constraint</h2>
+  <p>Enter two sorted rows of the same length (0 for empty slots, zeros first) and the labels a &lt; b. The table evaluates the method exactly as the code builds it; a red cell is the violated constraint.</p>
+  <div class="presets" id="presets"></div>
+  <div class="form">
+    <div><label for="la">Label a = i+1</label><input id="la" inputmode="numeric"></div>
+    <div><label for="lb">Label b = j+1</label><input id="lb" inputmode="numeric"></div>
+    <div><label for="ri">Row i (vertex a)</label><input id="ri"></div>
+    <div><label for="rj">Row j (vertex b)</label><input id="rj"></div>
+  </div>
+  <div id="verdict" class="verdict" aria-live="polite"></div>
+  <div class="scroll"><table class="tr">
+    <thead><tr><th>k</th><th>x</th><th>y</th><th>x′</th><th>A<sub>k</sub></th><th>x=b</th><th>y=a</th><th>(1)</th><th>S<sub>k</sub></th><th>(4)</th><th>skipped</th><th>A<sub>k−1</sub></th><th>S↓<sub>k−1</sub></th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table></div>
+  <p class="mut">T = true, · = false, — = not built at this slot. (1) and (4) show whether the posted implication holds.</p>
+</section>
+
+<section id="cost">
+  <h2>Size, and the difference with addOptRevLexNeiDirOptimized</h2>
+  <div class="facts">
+    <div><span class="big">2d − 1</span><p>Constraints posted per pair: one (1) per slot, one (4) per slot k ≥ 1. Opt posts d.</p></div>
+    <div><span class="big">0 new variables</span><p>The states are expressions over M only. That matters for enumeration: auxiliary decision variables could make the solver count the same graph several times.</p></div>
+    <div><span class="big">2 states</span><p>Opt carries only "skipped so far". OptAll adds the shifted state and the realign path S ∧ y=a.</p></div>
+  </div>
+  <p>Remove (3), (4), (5) and the <code>S<sub>k</sub> ∧ y=a</code> term from (2): what is left is <code>addOptRevLexNeiDirOptimized</code>. There, x = b at the first decisive slot makes A<sub>k−1</sub> false and nothing replaces it, so every lower slot is free: an immediate "pass". That is a relaxation (it can accept a pair the exact order rejects, never the reverse). The shifted state is what makes OptAll exact for every single pair.</p>
+  <p>The expressions grow with k: A<sub>k−1</sub> refers to A<sub>k</sub> and S<sub>k</sub>, which are shared Java objects, so the total size stays linear in d per pair.</p>
+</section>
+
+</main>
+<footer><div class="in">Source: <code>CpModels.java</code>, <code>addOptRevLexNeiDirOptimizedAllCases</code> (line 320), branch <code>boundgraphs</code>. Reference order: <code>addOptRevLexNeiDir</code> with <code>dropLabel</code>.</div></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+
+// State diagram
+const sm = $('sm');
+const node = (x, y, w, h, fill, stroke, t1, t2, fg) => '<rect x="' + (x - w / 2) + '" y="' + (y - h / 2) + '" width="' + w + '" height="' + h + '" rx="' + (h / 2) + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2.5"/>' +
+  '<text x="' + x + '" y="' + (y - (t2 ? 4 : -6)) + '" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-size="19" font-weight="600" fill="' + fg + '">' + t1 + '</text>' +
+  (t2 ? '<text x="' + x + '" y="' + (y + 18) + '" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="13" fill="' + fg + '">' + t2 + '</text>' : '');
+const lbl = (x, y, t, anchor) => '<text x="' + x + '" y="' + y + '" text-anchor="' + (anchor || 'middle') + '" font-family="ui-monospace,Menlo,monospace" font-size="13" fill="var(--ink)">' + t + '</text>';
+const arrow = (d, color) => '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2" marker-end="url(#ah)"/>';
+sm.innerHTML = '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink)"/></marker></defs>' +
+  arrow('M140,40 L140,92', 'var(--ink)') + lbl(150, 30, 'start: k = d−1', 'start') +
+  arrow('M210,150 C280,120 290,120 350,150', 'var(--ink)') + lbl(280, 112, 'x=b, y≠a') + lbl(280, 128, '(same k)') +
+  arrow('M350,175 C290,205 280,205 210,175', 'var(--ink)') + lbl(280, 222, 'y=a → k−1') +
+  arrow('M80,135 C10,90 10,215 80,170', 'var(--ink)') + lbl(14, 80, 'x=y, or', 'start') + lbl(14, 96, 'x=b ∧ y=a', 'start') + lbl(14, 240, '→ k−1', 'start') +
+  arrow('M480,135 C550,90 550,215 480,170', 'var(--ink)') + lbl(546, 80, 'x′=y', 'end') + lbl(546, 240, '→ k−1', 'end') +
+  node(140, 155, 150, 60, 'var(--blue)', 'var(--blue)', 'Aligned', 'x vs y', '#fff') +
+  node(420, 155, 150, 60, 'var(--sh)', 'var(--sh)', 'Shifted', 'x′ vs y', '#fff') +
+  arrow('M110,188 L80,322', 'var(--ok)') + arrow('M170,188 L250,322', 'var(--bad)') +
+  arrow('M400,188 L330,322', 'var(--bad)') + arrow('M450,188 L480,322', 'var(--ok)') +
+  lbl(60, 270, 'x<y', 'start') + lbl(200, 255, 'x>y, or', 'start') + lbl(200, 271, 'y=a, x≠b', 'start') +
+  lbl(372, 270, 'x′>y', 'end') + lbl(476, 270, 'x′<y', 'start') +
+  node(80, 350, 110, 46, 'var(--bg)', 'var(--ok)', 'pass', '', 'var(--ok)') +
+  node(290, 350, 120, 46, 'var(--bg)', 'var(--bad)', 'fail', '', 'var(--bad)') +
+  node(480, 350, 110, 46, 'var(--bg)', 'var(--ok)', 'pass', '', 'var(--ok)') +
+  lbl(280, 405, 'reaching slot 0 with nothing decided: pass');
+
+// Trace, built exactly like the Java loop
+const presets = [
+  {name: 'Javadoc example: fail', a: 3, b: 6, ri: '2 5 6 9 10', rj: '1 3 5 9 10'},
+  {name: 'Same shape: pass', a: 3, b: 6, ri: '1 5 6 9 10', rj: '2 3 5 9 10'},
+  {name: 'y = a first: fail', a: 2, b: 3, ri: '3 5 6', rj: '1 2 6'},
+  {name: 'Labels side by side', a: 2, b: 4, ri: '1 4 5', rj: '1 2 5'},
+  {name: 'Not adjacent', a: 1, b: 2, ri: '3 4 6', rj: '3 5 6'},
+  {name: 'With empty slots', a: 1, b: 4, ri: '0 3 4', rj: '0 1 2'}
+];
+const num = s => s.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+function validate(a, b, ri, rj) {
+  if (!(a >= 1 && b > a)) return 'Need labels 1 ≤ a < b.';
+  if (!ri.length || ri.length !== rj.length) return 'Both rows need the same number of slots.';
+  for (const r of [ri, rj]) {
+    if (r.some(v => !Number.isInteger(v) || v < 0)) return 'Slots hold 0 or a label ≥ 1.';
+    for (let k = 0; k + 1 < r.length; k++) if (r[k + 1] === 0 ? r[k] !== 0 : r[k] >= r[k + 1]) return 'Rows must be zeros first, then strictly increasing.';
+  }
+  if (ri.includes(a)) return 'Row i cannot hold its own label a.';
+  if (rj.includes(b)) return 'Row j cannot hold its own label b.';
+  if (ri.includes(b) !== rj.includes(a)) return 'Adjacency must be symmetric: b in row i if and only if a in row j.';
+  return null;
+}
+function encode(a, b, ri, rj) {
+  const d = ri.length, rows = [];
+  let aligned = null, sfa = null, ok = true;
+  for (let k = d - 1; k >= 0; k--) {
+    const x = ri[k], y = rj[k], xj = x === b, yi = y === a;
+    const A = aligned === null ? true : aligned;
+    const c1 = !A || xj || (!yi && x <= y);
+    const row = {k, x, y, A, xj, yi, c1};
+    ok = ok && c1;
+    if (k === 0) { rows.push(row); break; }
+    const enter = A && xj && !yi, S = (sfa === null ? false : sfa) || enter, xs = ri[k - 1];
+    const c4 = !S || yi || xs <= y;
+    const skipped = (xj && yi) || x === y;
+    const An = (A && skipped) || (S && yi), Sn = S && xs === y;
+    Object.assign(row, {xs, S, c4, skipped, An, Sn});
+    ok = ok && c4;
+    rows.push(row);
+    aligned = An; sfa = Sn;
+  }
+  return {rows, ok};
+}
+function reference(a, b, ri, rj) {
+  const adj = ri.includes(b);
+  const x = ri.filter(v => !(adj && v === b)).reverse(), y = rj.filter(v => !(adj && v === a)).reverse();
+  for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) return {ok: x[k] < y[k], x, y};
+  return {ok: true, x, y};
+}
+const B = v => v === undefined ? '<td class="na">—</td>' : '<td class="' + (v ? 'T' : 'F') + '">' + (v ? 'T' : '·') + '</td>';
+const C = v => v === undefined ? '<td class="na">—</td>' : '<td><span class="' + (v ? 'T' : 'V') + '">' + (v ? 'holds' : 'violated') + '</span></td>';
+function render() {
+  const a = +$('la').value, b = +$('lb').value, ri = num($('ri').value), rj = num($('rj').value);
+  document.querySelectorAll('#presets button').forEach((btn, i) => { const p = presets[i]; btn.setAttribute('aria-pressed', String(p.a === a && p.b === b && p.ri === ri.join(' ') && p.rj === rj.join(' '))); });
+  const v = $('verdict'), err = validate(a, b, ri, rj);
+  if (err) { v.className = 'verdict err'; v.innerHTML = 'Not a valid pair<small></small>'; v.querySelector('small').textContent = err; $('tbody').innerHTML = ''; return; }
+  const e = encode(a, b, ri, rj), r = reference(a, b, ri, rj);
+  v.className = 'verdict ' + (e.ok ? 'ok' : 'bad');
+  v.innerHTML = (e.ok ? 'Pair accepted' : 'Pair rejected') + '<small>Reference (dropLabel, reversed): ' + r.x.join(' ') + ' vs ' + r.y.join(' ') + ' → ' + (r.ok ? 'accepted' : 'rejected') + (r.ok === e.ok ? ', same verdict.' : ', DIFFERENT verdict.') + '</small>';
+  $('tbody').innerHTML = e.rows.map(t => '<tr><td>' + t.k + '</td><td>' + t.x + '</td><td>' + t.y + '</td><td>' + (t.xs === undefined ? '<span class="na">—</span>' : t.xs) + '</td>' +
+    B(t.A) + B(t.xj) + B(t.yi) + C(t.c1) + B(t.S) + C(t.c4) + B(t.skipped) + B(t.An) + B(t.Sn) + '</tr>').join('');
+}
+const load = p => { $('la').value = p.a; $('lb').value = p.b; $('ri').value = p.ri; $('rj').value = p.rj; render(); };
+$('presets').innerHTML = presets.map((p, i) => '<button type="button" data-p="' + i + '">' + p.name + '</button>').join('');
+$('presets').addEventListener('click', ev => { const btn = ev.target.closest('button'); if (btn) load(presets[+btn.dataset.p]); });
+for (const id of ['la', 'lb', 'ri', 'rj']) $(id).addEventListener('input', render);
+load(presets[0]);
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
