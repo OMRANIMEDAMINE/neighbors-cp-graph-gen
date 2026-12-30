@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>optRevLexNeiDirOpt vs optRevLexNeiDirOptAll</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1f2328; --muted: #5d6470; --line: #d9d6cf;
+    --card: #ffffff; --code: #f3f1ec; --accent: #2f5d8a; --ok: #2e7d4f; --bad: #b3412e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17191c; --fg: #e6e4df; --muted: #9aa1ab; --line: #34383e;
+      --card: #1e2125; --code: #262a2f; --accent: #8ab4dc; --ok: #6cc28f; --bad: #e98a76;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  h2 { font-size: 1.25rem; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  p, li { max-width: 72ch; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code); padding: 12px 14px; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  .wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; background: var(--card); margin: 8px 0 16px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--code); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .add { background: color-mix(in srgb, var(--ok) 18%, transparent); display: block;
+         border-left: 3px solid var(--ok); margin-left: -14px; padding-left: 11px; }
+  .chg { background: color-mix(in srgb, var(--accent) 16%, transparent); display: block;
+         border-left: 3px solid var(--accent); margin-left: -14px; padding-left: 11px; }
+  .del { background: color-mix(in srgb, var(--bad) 14%, transparent); display: block;
+         border-left: 3px solid var(--bad); margin-left: -14px; padding-left: 11px; }
+  .legend span { display: inline-block; padding: 0 8px; margin-right: 8px; border-radius: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid2 h3 { margin: 0 0 4px; font-size: 1rem; color: var(--accent); }
+  .grid2 pre { margin: 0; font-size: 0.85em; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  .bad { color: var(--bad); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+<h1><code>optRevLexNeiDirOpt</code> vs <code>optRevLexNeiDirOptAll</code></h1>
+<p class="sub">Two slot-by-slot versions of the Nei OptRevLex order. Branch <code>boundgraphs</code>, rows written zeros first (<code>0 2 5</code>).</p>
+
+<h2>What they share</h2>
+<p>Both models use <code>buildNeighborsModel</code> and the same connectivity constraint (<code>addLargestNeighborAbove</code>). For every pair i &lt; j, both read the two rows <b>from the last slot down to the first</b> (x in row i, y in row j), without building the shortened rows of <code>dropLabel</code>. The only difference is how they handle the case where <b>j's label comes first</b> in row i.</p>
+
+<h2>The difference</h2>
+<div class="wrap"><table>
+  <tr><th>First slot that is not skipped</th><th><code>optRevLexNeiDirOpt</code><br>(<code>addOptRevLexNeiDirOptimized</code>)</th><th><code>optRevLexNeiDirOptAll</code><br>(<code>addOptRevLexNeiDirOptimizedAllCases</code>)</th></tr>
+  <tr><td>x = j and y = i</td><td>skip</td><td>skip</td></tr>
+  <tr><td><b>x = j only</b></td><td><span class="bad">true</span> right away, lower slots not read</td><td><span class="ok">drop x and keep reading</span>, shifted: row i slot k-1 against row j slot k</td></tr>
+  <tr><td>y = i only</td><td>false</td><td>false (this is exact)</td></tr>
+  <tr><td>otherwise</td><td>x = y: skip · x ≠ y: true iff x &lt; y</td><td>same</td></tr>
+</table></div>
+<p>In the shifted state, when y = i, row j drops its label too and the two rows are aligned again at slot k-1.</p>
+
+<h2>Mathematical side</h2>
+<p>Pair i &lt; j, with labels a = i+1 and b = j+1. Slots k = d-1 … 0, x<sub>k</sub> = M[i][k], y<sub>k</sub> = M[j][k]. Both methods use Boolean "reach" states. A<sub>k</sub> means slot k is reached <b>aligned</b> (every slot above was skipped), and A<sub>d-1</sub> = true.</p>
+<p class="legend"><span class="add">added in OptAll</span><span class="chg">changed in OptAll</span></p>
+<div class="grid2">
+<div><h3>Opt: <code>addOptRevLexNeiDirOptimized</code></h3>
+<pre><code>(1) A<sub>k</sub> ⇒ x<sub>k</sub>=b ∨ (y<sub>k</sub>≠a ∧ x<sub>k</sub>≤y<sub>k</sub>)
+
+
+
+
+(2) A<sub>k-1</sub> = A<sub>k</sub> ∧ ((x<sub>k</sub>=b ∧ y<sub>k</sub>=a) ∨ x<sub>k</sub>=y<sub>k</sub>)
+
+</code></pre></div>
+<div><h3>OptAll: <code>addOptRevLexNeiDirOptimizedAllCases</code></h3>
+<pre><code>(1) A<sub>k</sub> ⇒ x<sub>k</sub>=b ∨ (y<sub>k</sub>≠a ∧ x<sub>k</sub>≤y<sub>k</sub>)
+<span class="add">(3) S<sub>k</sub> = S↓<sub>k</sub> ∨ (A<sub>k</sub> ∧ x<sub>k</sub>=b ∧ y<sub>k</sub>≠a)       S↓<sub>d-1</sub> = false</span><span class="add">(4) S<sub>k</sub> ⇒ y<sub>k</sub>=a ∨ x<sub>k-1</sub>≤y<sub>k</sub>                (k ≥ 1)</span>
+<span class="chg">(2') A<sub>k-1</sub> = [A<sub>k</sub> ∧ ((x<sub>k</sub>=b ∧ y<sub>k</sub>=a) ∨ x<sub>k</sub>=y<sub>k</sub>)]
+                ∨ (S<sub>k</sub> ∧ y<sub>k</sub>=a)</span><span class="add">(5) S↓<sub>k-1</sub> = S<sub>k</sub> ∧ x<sub>k-1</sub>=y<sub>k</sub></span></code></pre></div>
+</div>
+<ul>
+  <li><b>In (1), "x<sub>k</sub>=b" has a different meaning.</b> In Opt it ends the comparison with <b>true</b>, because A<sub>k-1</sub> becomes false, so every lower slot is free. In OptAll it only makes (1) hold at this slot, and the decision moves to the shifted state S<sub>k</sub> through (3).</li>
+  <li><b>S<sub>k</sub></b> means "row i has already dropped b": compare x<sub>k-1</sub> (one slot lower in row i) with y<sub>k</sub>. In (4), y<sub>k</sub> = a means row j drops its label too. Then (2') puts the comparison back in the aligned state at k-1, and (5) carries it on while the two values are equal.</li>
+  <li><b>What the formulas mean:</b> for i, j adjacent,
+    <pre><code>OptAll(i,j)  ⇔  rev(M[i] ∖ {b})  ≤<sub>lex</sub>  rev(M[j] ∖ {a})    (= addOptRevLexNeiDir, = Adj OptRevLex)
+OptAll(i,j)  ⇒  Opt(i,j)                                    (Opt only removes conditions)</code></pre>
+    Opt is a <b>relaxation</b>: it accepts every row pair the exact order accepts, plus some it rejects. It never rejects one the exact order accepts. All of this was checked by brute force on every pair of rows, n ≤ 8, d ≤ 4. For non-adjacent pairs, a and b are not in the rows, S is always false, and both methods are the plain ≤<sub>lex</sub> on the reversed rows.</li>
+  <li><b>Size per pair:</b> Opt posts d implications. OptAll posts 2d − 1 (one (1) per slot and one (4) per slot k ≥ 1), and keeps 2 reach states instead of 1.</li>
+</ul>
+
+<h2>Coding side</h2>
+<p>Loop body for one pair (i, j). Everything that isn't highlighted is the same in both methods.</p>
+<p class="legend"><span class="add">added</span><span class="chg">changed</span><span class="del">removed / replaced</span></p>
+<div class="grid2">
+<div><h3>Opt</h3>
+<pre><code>IloConstraint skippedSoFar = null;   // null = true
+
+
+for (int k = d - 1; k &gt;= 0; k--) {
+  IloIntVar x = M[i][k], y = M[j][k];
+  IloConstraint xj = cp.eq(x, j + 1);
+  IloConstraint yi = cp.eq(y, i + 1);
+
+  IloConstraint ok =
+      cp.or(xj, cp.and(cp.not(yi), cp.le(x, y)));
+  cp.add(skippedSoFar == null ? ok
+         : cp.ifThen(skippedSoFar, ok));
+
+<span class="del">  if (k &gt; 0) {</span>
+
+
+
+
+
+
+
+
+
+
+  IloConstraint skipped =
+      cp.or(cp.and(xj, yi), cp.eq(x, y));
+<span class="del">  skippedSoFar = (skippedSoFar == null)
+      ? skipped
+      : cp.and(skippedSoFar, skipped);</span>
+
+
+<span class="del">  }</span>
+}</code></pre></div>
+<div><h3>OptAll</h3>
+<pre><code><span class="chg">IloConstraint aligned = null;          // null = true</span><span class="add">IloConstraint shiftedFromAbove = null; // null = false</span>
+for (int k = d - 1; k &gt;= 0; k--) {
+  IloIntVar x = M[i][k], y = M[j][k];
+  IloConstraint xj = cp.eq(x, j + 1);
+  IloConstraint yi = cp.eq(y, i + 1);
+
+  IloConstraint ok =
+      cp.or(xj, cp.and(cp.not(yi), cp.le(x, y)));
+  cp.add(aligned == null ? ok
+         : cp.ifThen(aligned, ok));
+
+<span class="chg">  if (k == 0) break;</span>
+<span class="add">  // enter the shifted state: row i drops j+1 alone
+  IloConstraint enter = cp.and(xj, cp.not(yi));
+  if (aligned != null) enter = cp.and(aligned, enter);
+  IloConstraint shifted = (shiftedFromAbove == null)
+      ? enter : cp.or(shiftedFromAbove, enter);
+
+  // shifted comparison: M[i][k-1] against M[j][k]
+  IloIntVar xs = M[i][k - 1];
+  cp.add(cp.ifThen(shifted, cp.or(yi, cp.le(xs, y))));
+</span>
+  IloConstraint skipped =
+      cp.or(cp.and(xj, yi), cp.eq(x, y));
+<span class="chg">  IloConstraint stayAligned = (aligned == null)
+      ? skipped : cp.and(aligned, skipped);
+  aligned = cp.or(stayAligned, cp.and(shifted, yi));</span><span class="add">  shiftedFromAbove = cp.and(shifted, cp.eq(xs, y));</span>
+}</code></pre></div>
+</div>
+<ul>
+  <li><b>Variable</b>: <code>skippedSoFar</code> is renamed <code>aligned</code>, and there is one more state, <code>shiftedFromAbove</code> (null = false).</li>
+  <li><b>The same <code>ok</code> line</b> is posted for the aligned slot in both methods. What changes is what happens after the <code>xj</code> case: OptAll adds the <code>enter</code> → <code>shifted</code> constraint, which compares <code>M[i][k-1]</code> with <code>M[j][k]</code>.</li>
+  <li><b>Updating the aligned state</b>: Opt only ANDs <code>skipped</code>. OptAll also ORs in <code>shifted ∧ yi</code>, so the comparison goes back to aligned once row j drops its label too.</li>
+  <li><b>Slot 0</b>: Opt skips building the next state with <code>if (k &gt; 0)</code>. OptAll uses <code>break</code>, because the shifted state needs a slot k-1 too.</li>
+  <li>Both methods use only reified (in)equalities on the original slot variables. No <code>dropLabel</code> sums or products are built.</li>
+</ul>
+
+<h2>Example: i = 3, j = 6, d = 5</h2>
+<pre><code>row 3:  2  5  6  9  10
+row 6:  1  3  5  9  10
+
+exact (dropLabel):  10 9 5 2  vs  10 9 5 1   →  2 &gt; 1  →  <span class="bad">false</span>
+
+Opt     10=10, 9=9, x = 6 = j                         →  <span class="bad">true</span>   (wrong for this pair)
+OptAll  10=10, 9=9, x = 6 = j → shifted
+        x' = 5 vs y = 5 → equal
+        y = 3 = i → aligned again at slot 0: 2 vs 1   →  <span class="ok">false</span>  (exact)</code></pre>
+<p>"x = j → true" is only right when y &gt; j: then every value left in row i is below j, so below y.</p>
+
+<h2>Consequence</h2>
+<ul>
+  <li><b>Opt</b> is too weak for some pairs: it accepts some row pairs that the exact order rejects (9,170 of 299,148 pairs for n ≤ 8, d ≤ 4). The graph counts are still right only because another pair rejects the same labelling. That has been checked on small instances but not proved.</li>
+  <li><b>OptAll</b> gives the same order as <code>addOptRevLexNeiDir</code> for each pair (0 mismatches on the same 299,148 pairs). It adds one implication per slot and two state booleans, and no <code>dropLabel</code> expression.</li>
+</ul>
+
+<h2>Results (connected graphs)</h2>
+<div class="wrap"><table>
+  <tr><th>G(n,d)</th><th class="num">OptRevLexNeiDirCon</th><th class="num">NeiDirOptCon</th><th class="num">NeiDirOptAllCon</th></tr>
+  <tr><td>G6_d3</td><td class="num">72 (0.04s)</td><td class="num">72 (0.02s)</td><td class="num">72 (0.02s)</td></tr>
+  <tr><td>G7_d3</td><td class="num">308 (0.10s)</td><td class="num">308 (0.06s)</td><td class="num">308 (0.06s)</td></tr>
+  <tr><td>G8_d2</td><td class="num">6 (0.01s)</td><td class="num">6 (0.01s)</td><td class="num">6 (0.01s)</td></tr>
+  <tr><td>G8_d3</td><td class="num">1,315 (0.43s)</td><td class="num">1,315 (0.21s)</td><td class="num">1,315 (0.22s)</td></tr>
+</table></div>
+<p>Same counts, and about the same speed. OptAll is the safer choice: it's correct for each pair, not only on the instances that were tested.</p>
+</main>
+</body>
+</html>
