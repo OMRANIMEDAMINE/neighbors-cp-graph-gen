@@ -7,10 +7,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Benchmark driver for bounded-degree graphs G(n, d): all graphs on n vertices in which every
- * vertex has degree at most d (every adjacency row sums to at most d). For each instance it
- * runs every model of {@link CpModels} listed in {@link #columns()} and prints one table row
- * (solutions, time, peak memory per model).
+ * Benchmark driver for d-regular graphs R(n, d): all graphs on n vertices in which every vertex
+ * has exactly d neighbors. For each instance it runs the two models of {@link CpModels} listed
+ * in {@link #columns()} and prints one table row (solutions, time, peak memory per model).
  *
  * <p>Usage: {@code Main [n,d ...]}, one instance per argument, e.g. {@code Main 8,3 10,4}.
  * Without arguments the {@link #DEFAULT_INSTANCES} are run.
@@ -21,24 +20,21 @@ public class Main {
     //  CONFIGURATION
     // =========================================================================
 
-    /** One instance: G(n, d), the graphs on n vertices with every degree at most d. */
+    /** One instance: R(n, d), the graphs on n vertices with every degree exactly d. */
     private record Instance(int n, int d) {
-        String name() { return "G" + n + "_d" + d; }
+        String name() { return "R" + n + "_d" + d; }
     }
 
     /** Instances run when no argument is given. */
     private static final Instance[] DEFAULT_INSTANCES = {
-            new Instance(14, 2),new Instance(5, 3),
-           //  new Instance(7, 2),  new Instance(7, 4),
             new Instance(8, 2), new Instance(8, 3), new Instance(8, 4), new Instance(8, 5),
             new Instance(10, 2),new Instance(10, 3),new Instance(10, 4),
             new Instance(12, 2),new Instance(12, 3),new Instance(12, 4),
             new Instance(14, 2),new Instance(14, 3),new Instance(14, 4)
-            // heavy for Nei, not run: G7_d6, G8_d4, G10_d3 (Adj 6.5 s, Nei 98 s), G10_d4
     };
 
     /**
-     * true = connected graphs only: OptRevLexAdj (upper off-diagonal) and OptRevLexNeiDir
+     * true = connected graphs only: OptRevLexAdj (upper off-diagonal) and NeiDirOptAll
      * (largest neighbor above i); false = all graphs.
      */
     private static final boolean CONNECTIVITY = true;
@@ -46,7 +42,7 @@ public class Main {
     /** true = print every graph found (slower, and included in the time). */
     private static final boolean PRINT_SOLUTIONS = false;
 
-    /** A model of {@link CpModels}: solves G(n, d), printing under title if not null. */
+    /** A model of {@link CpModels}: solves R(n, d), printing under title if not null. */
     private interface Model {
         Result run(int n, int d, String title) throws IloException;
     }
@@ -54,24 +50,16 @@ public class Main {
     /** One table column: its header and the model it runs. */
     private record Column(String name, Model model) {}
 
-    /**
-     * The table columns. With CONNECTIVITY on, OptLexAdj is not run: the Adj connectivity
-     * constraint is only valid with OptRevLex.
-     */
+    /** The table columns: the Adj and the Nei model, with or without connectivity. */
     private static List<Column> columns() {
         if (CONNECTIVITY) {
             return List.of(
-                    new Column("OptRevLexAdjCon",    (n, d, t) -> CpModels.optRevLexAdj(n, d, true, t)),
-                    new Column("OptRevLexNeiDirCon", (n, d, t) -> CpModels.optRevLexNeiDir(n, d, true, t)),
-                    new Column("NeiDirOptCon",       (n, d, t) -> CpModels.optRevLexNeiDirOpt(n, d, true, t)),
-                    new Column("NeiDirOptAllCon",    (n, d, t) -> CpModels.optRevLexNeiDirOptAll(n, d, true, t)));
+                    new Column("OptRevLexAdjCon", (n, d, t) -> CpModels.optRevLexAdj(n, d, true, t)),
+                    new Column("NeiDirOptAllCon", (n, d, t) -> CpModels.optRevLexNeiDirOptAll(n, d, true, t)));
         }
         return List.of(
-                // new Column("OptLexAdj",       CpModels::optLexAdj),
-                new Column("OptRevLexAdj",    (n, d, t) -> CpModels.optRevLexAdj(n, d, false, t)),
-                new Column("OptRevLexNeiDir", (n, d, t) -> CpModels.optRevLexNeiDir(n, d, false, t)),
-                new Column("NeiDirOpt",       (n, d, t) -> CpModels.optRevLexNeiDirOpt(n, d, false, t)),
-                new Column("NeiDirOptAll",    (n, d, t) -> CpModels.optRevLexNeiDirOptAll(n, d, false, t)));
+                new Column("OptRevLexAdj", (n, d, t) -> CpModels.optRevLexAdj(n, d, false, t)),
+                new Column("NeiDirOptAll", (n, d, t) -> CpModels.optRevLexNeiDirOptAll(n, d, false, t)));
     }
 
     private static final List<Column> COLUMNS = columns();
@@ -88,7 +76,7 @@ public class Main {
 
         System.out.println("Connectivity: " + (CONNECTIVITY ? "ON" : "OFF")
                 + "   |   cell = solutions (time), then peak memory");
-        printRow(wName, "G(n,d)", COLUMNS.stream().map(Column::name).toList());
+        printRow(wName, "R(n,d)", COLUMNS.stream().map(Column::name).toList());
         printRule(wName, '=');
 
         for (Instance g : instances) {
@@ -126,6 +114,7 @@ public class Main {
     private static String check(Instance g) {
         if (g.n() < 2) return "n must be at least 2";
         if (g.d() < 1 || g.d() >= g.n()) return "d must be in [1, n-1]";
+        if (g.n() * g.d() % 2 != 0) return "n*d must be even (no d-regular graph otherwise)";
         return null;
     }
 
